@@ -1,0 +1,25 @@
+# Initial dependency list — pin exact versions after testing the environment.
+numpy
+pandas
+scikit-learn
+xgboost
+torch
+matplotlib
+seaborn
+jupyterlab
+ipykernel
+
+fastapi
+uvicorn[standard]
+pydantic
+streamlit
+requests
+
+sqlalchemy
+psycopg[binary]
+alembic
+
+python-dotenv
+joblib
+pytest
+httpx
