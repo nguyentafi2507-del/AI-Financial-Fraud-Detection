@@ -1,0 +1,10 @@
+{
+  "name": "FraudShield AI — Phát hiện Gian lận Tài chính",
+  "short_name": "FraudShield AI",
+  "description": "Ứng dụng di động hỗ trợ phân tích hành vi và đánh giá rủi ro giao dịch tài chính",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F172A",
+  "lang": "vi"
+}

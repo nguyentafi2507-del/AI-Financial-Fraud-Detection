@@ -9,7 +9,7 @@ description = "AI-Powered Financial Fraud Detection & Behavioral Anomaly Analysi
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = ["backend", "."]
 testpaths = ["tests"]
 addopts = "-v --tb=short"
 

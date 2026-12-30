@@ -37,18 +37,18 @@ Thay `<YOUR_REPOSITORY_URL>` bằng URL repository của bạn.
 
 Ví dụ:
 ```powershell
-git add src/behavioral
+git add backend/src/behavioral
 git commit -m "feat: add account behavioral feature extraction"
 ```
 
 ## 4. Quy tắc Git
 
 - Không commit `.env`.
-- Không commit `.venv/`.
-- Không commit dataset lớn.
+- Không commit `.venv/`, `frontend/node_modules/`, `frontend/dist/`.
+- Không commit dataset lớn (`data/raw/*`, `data/processed/*`, `Dataset/`) hoặc tài liệu PDF tham khảo (`Paper/`).
 - Không commit cache, logs hoặc notebook checkpoints.
 - Không commit model artifacts lớn nếu chưa cân nhắc Git LFS hoặc release assets.
-- Không push code chưa chạy test cơ bản.
+- Không push code chưa chạy test cơ bản (`.\.venv\Scripts\pytest.exe` và `npm --prefix frontend run build`).
 
 ## 5. Pull request checklist
 

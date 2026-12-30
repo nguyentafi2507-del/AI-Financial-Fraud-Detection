@@ -1,112 +1,66 @@
-# 10 — Repository Structure
+# 10 — Repository Structure (Updated: Backend / Frontend Split)
 
-Cấu trúc đề xuất cho project:
+Cấu trúc thư mục thực tế của project (tách rõ `backend/` và `frontend/` ở thư mục gốc):
 
 ```text
-AI-Financial-Fraud-Detection/
+AI-Powered Fraud Detection System/
 │
-├── docs/
-│   ├── 00_project_overview.md
-│   ├── 01_problem_statement_and_scope.md
-│   ├── 02_dataset_research.md
-│   ├── 03_roadmap.md
-│   ├── 04_system_architecture.md
-│   ├── 05_ai_model_design.md
-│   ├── 06_behavioral_features.md
-│   ├── 07_data_and_database_design.md
-│   ├── 08_api_specification.md
-│   ├── 09_environment_and_setup.md
-│   ├── 10_repository_structure.md
-│   ├── 11_testing_and_evaluation.md
-│   ├── 12_acceptance_criteria.md
-│   ├── 13_implementation_checklist.md
-│   ├── 14_risks_and_limitations.md
-│   ├── 15_git_workflow.md
-│   ├── 16_demo_and_cv.md
-│   ├── 17_glossary.md
-│   ├── technical_design.md
-│   └── decision_log.md
+├── backend/                     # Toàn bộ Backend & lõi AI/ML (Python)
+│   ├── api/                     # FastAPI HTTP interface
+│   │   ├── main.py
+│   │   ├── dependencies.py
+│   │   ├── routes/
+│   │   ├── schemas/
+│   │   └── services/
+│   ├── database/                # SQLAlchemy ORM, connection & repositories
+│   │   ├── models.py
+│   │   ├── connection.py
+│   │   └── repositories/
+│   ├── src/                     # Lõi AI/ML & nghiệp vụ (không phụ thuộc notebook)
+│   │   ├── common/              # config.py, logging_config.py
+│   │   ├── data/                # loader.py, preprocessing.py
+│   │   ├── behavioral/          # schema.py, profiler.py, feature_extractor.py
+│   │   ├── models/              # xgboost_model.py, gru_autoencoder.py, evaluation.py, inference.py
+│   │   ├── detection/           # rule_engine.py, risk_engine.py
+│   │   └── recommendations/     # recommendation_engine.py
+│   ├── alembic/                 # Database migrations
+│   ├── alembic.ini
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   └── requirements-docker.txt
 │
-├── data/
-│   ├── raw/
-│   ├── processed/
-│   └── README.md
+├── frontend/                    # Toàn bộ giao diện Mobile-First Web App (React + TS + Vite)
+│   ├── src/
+│   │   ├── components/          # 4 màn hình Mobile App, BottomSheet, RiskGauge & 6 đồ thị Recharts
+│   │   ├── lib/                 # API client & bộ dịch tiếng Việt
+│   │   └── types/               # TypeScript API types
+│   ├── public/                  # PWA manifest.json
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   ├── package.json
+│   └── vite.config.ts
 │
-├── notebooks/
-│   ├── 01_eda.ipynb
-│   ├── 02_behavioral_analysis.ipynb
-│   ├── 03_xgboost_training.ipynb
-│   └── 04_gru_autoencoder.ipynb
+├── scripts/                     # CLI vận hành (smoke generator, train_baseline, seed_demo_db, docker_entrypoint)
+├── notebooks/                   # Nghiên cứu, EDA và thử nghiệm training
+├── tests/                       # Kiểm thử tự động (unit/, integration/, e2e/)
+├── data/                        # Dữ liệu raw/processed (không commit CSV lớn)
+├── artifacts/                   # Model/preprocessor/schema đã train (ml/, dl/)
+├── docs/                        # Tài liệu thiết kế, kế hoạch và decision log
+├── reports/                     # Báo cáo đánh giá, kiểm toán leakage và hình ảnh
 │
-├── src/
-│   ├── data/
-│   │   ├── loader.py
-│   │   └── preprocessing.py
-│   ├── behavioral/
-│   │   ├── profiler.py
-│   │   └── feature_extractor.py
-│   ├── models/
-│   │   ├── xgboost_model.py
-│   │   ├── gru_autoencoder.py
-│   │   └── inference.py
-│   ├── detection/
-│   │   ├── rule_engine.py
-│   │   └── risk_engine.py
-│   ├── recommendations/
-│   │   └── recommendation_engine.py
-│   └── common/
-│       ├── config.py
-│       └── logging_config.py
-│
-├── api/
-│   ├── main.py
-│   ├── routes/
-│   ├── schemas/
-│   └── services/
-│
-├── database/
-│   ├── models.py
-│   ├── connection.py
-│   └── repositories/
-│
-├── dashboard/
-│   └── app.py
-│
-├── artifacts/
-│   ├── ml/
-│   └── dl/
-│
-├── tests/
-│   ├── unit/
-│   ├── integration/
-│   └── e2e/
-│
-├── reports/
-│   ├── figures/
-│   ├── model_evaluation.md
-│   └── leakage_audit.md
-│
+├── docker-compose.yml           # Chạy trọn bộ db + api + frontend bằng 1 lệnh
+├── pyproject.toml               # Cấu hình pytest (pythonpath = ["backend", "."]) & ruff
 ├── .env.example
 ├── .gitignore
-├── requirements.txt
-├── Dockerfile
-├── docker-compose.yml
+├── .dockerignore
 └── README.md
 ```
 
-## Trách nhiệm thư mục
+## Trách nhiệm từng thư mục
 
-- `docs/`: tài liệu thiết kế, kế hoạch và quyết định.
-- `data/`: dữ liệu raw/processed; không commit dataset lớn.
-- `notebooks/`: nghiên cứu, EDA và training experiments.
-- `src/`: code tái sử dụng, không phụ thuộc notebook.
-- `api/`: HTTP interface.
-- `database/`: schema, connection và repository.
-- `dashboard/`: UI.
-- `artifacts/`: model/preprocessor đã train.
-- `tests/`: kiểm thử.
-- `reports/`: kết quả đánh giá và hình ảnh.
-
-## Quy tắc quan trọng
-
-Notebook dùng để thử nghiệm. Khi logic ổn định, chuyển logic cần tái sử dụng sang `src/`. API không nên import một notebook để inference.
+- `backend/`: toàn bộ mã nguồn Python phía máy chủ (`api/`, `database/`, `src/`, `alembic/`, `Dockerfile`, `requirements*.txt`).
+- `frontend/`: giao diện Mobile-First Web App (React + Vite + Tailwind CSS + Recharts), giao tiếp với `backend/api` hoàn toàn qua HTTP JSON.
+- `scripts/`: các lệnh CLI độc lập cho training, seeding và khởi động container.
+- `notebooks/`: nghiên cứu, EDA; khi logic ổn định sẽ chuyển vào `backend/src/`.
+- `tests/`: unit, integration và end-to-end tests chạy trực tiếp bằng `pytest` từ thư mục gốc.
+- `data/`, `artifacts/`, `docs/`, `reports/`: dữ liệu, model artifacts, tài liệu thiết kế và báo cáo.

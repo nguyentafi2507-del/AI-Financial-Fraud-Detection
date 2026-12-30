@@ -1,13 +1,16 @@
+name: ai-financial-fraud-detection
+
 services:
   db:
     image: postgres:16-alpine
     container_name: fraud_detection_db
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-fraud_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fraud_local_dev_password}
       POSTGRES_DB: ${POSTGRES_DB:-fraud_detection}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -17,8 +20,11 @@ services:
       retries: 10
 
   api:
-    build: .
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     container_name: fraud_detection_api
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
@@ -30,23 +36,30 @@ services:
       DATA_DIR: /app/data
       MODEL_ARTIFACT_DIR: /app/artifacts
       LOG_LEVEL: INFO
+      AUTO_BOOTSTRAP_DEMO: "true"
     ports:
       - "8000:8000"
     volumes:
       - ./artifacts:/app/artifacts
       - ./data:/app/data
-    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
 
-  dashboard:
-    build: .
-    container_name: fraud_detection_dashboard
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: fraud_detection_frontend
+    restart: unless-stopped
     depends_on:
-      - api
-    environment:
-      API_BASE_URL: http://api:8000
+      api:
+        condition: service_healthy
     ports:
-      - "8501:8501"
-    command: ["streamlit", "run", "dashboard/app.py", "--server.address=0.0.0.0", "--server.port=8501"]
+      - "${FRONTEND_PORT:-3000}:80"
 
 volumes:
   postgres_data:

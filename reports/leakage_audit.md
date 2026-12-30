@@ -20,14 +20,14 @@ Tài liệu này kiểm toán toàn bộ các cột dữ liệu đầu vào củ
 
 ## 2. Cơ chế chống Leakage trong mã nguồn
 
-1. **Temporal Split không chồng lấn step (`src/data/preprocessing.py`)**:
+1. **Temporal Split không chồng lấn step (`backend/src/data/preprocessing.py`)**:
    - Sắp xếp ổn định theo `(step, event_order)`.
    - Cắt biên theo giá trị `step` nguyên vẹn: `max(train.step) < min(val.step) <= max(val.step) < min(test.step)`.
    - Kiểm tra bắt buộc mỗi split có tối thiểu `min_positive_per_split` ca fraud.
-2. **State Machine Past-Only (`src/behavioral/feature_extractor.py`)**:
+2. **State Machine Past-Only (`backend/src/behavioral/feature_extractor.py`)**:
    - `AccountRollingState` luôn tính feature cho giao dịch $i$ **trước khi** cập nhật trạng thái bằng giao dịch $i$.
    - Training (batch) và API inference (single transaction) dùng chung 100% logic trạng thái, loại bỏ training-serving skew.
-   - Truy vấn DB cho inference (`AccountRepository.get_prior_transactions_df`) lọc `step <= target.step`, loại trừ chính `transaction_id` đang xét và **không đọc cột `is_fraud_label`**.
+   - Truy vấn DB cho inference (`backend/database/repositories/account_repository.py` — `AccountRepository.get_prior_transactions_df`) lọc `step <= target.step`, loại trừ chính `transaction_id` đang xét và **không đọc cột `is_fraud_label`**.
 3. **Fit Preprocessor / Thresholds đúng chuẩn**:
    - `scale_pos_weight` của XGBoost chỉ tính trên tập train.
    - `StandardScaler` của GRU Autoencoder chỉ `fit` trên các bước hợp lệ (không padding) của **chuỗi bình thường (`is_fraud == 0`) trong tập train**.

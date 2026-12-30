@@ -12,7 +12,6 @@ ipykernel
 fastapi
 uvicorn[standard]
 pydantic
-streamlit
 requests
 
 sqlalchemy

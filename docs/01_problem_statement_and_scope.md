@@ -32,9 +32,9 @@ Ba khái niệm trên có liên quan nhưng không đồng nghĩa.
 - Rule-based signals.
 - Risk score và risk levels.
 - Template-based explanations/recommendations.
-- FastAPI.
-- Streamlit.
-- PostgreSQL.
+- FastAPI (`backend/api/`).
+- Mobile-First Web App / PWA ưu tiên đồ thị (React + TypeScript + Vite + Tailwind CSS + Recharts tại `frontend/`).
+- PostgreSQL (kèm hỗ trợ SQLite cho test/local).
 - Unit/integration tests cơ bản.
 - Docker Compose.
 - README, kiến trúc và hướng dẫn chạy.

@@ -1,0 +1,17 @@
+# Runtime dependencies for the FastAPI + ML/DL Docker image (excludes notebook/dev tools)
+numpy
+pandas
+scikit-learn
+xgboost
+torch
+
+fastapi
+uvicorn[standard]
+pydantic
+
+sqlalchemy
+psycopg[binary]
+alembic
+
+python-dotenv
+joblib

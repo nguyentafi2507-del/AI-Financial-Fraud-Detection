@@ -2,7 +2,7 @@
 
 Hệ thống hỗ trợ đánh giá rủi ro giao dịch tài chính kết hợp phân tích hành vi theo từng tài khoản, mô hình học có giám sát (XGBoost), mô hình phát hiện bất thường theo chuỗi (GRU Autoencoder) và bộ luật nghiệp vụ có thể giải thích.
 
-> **Trạng thái hiện tại:** **IMPLEMENTED & SMOKE-VERIFIED (Baseline v0.1)** — Toàn bộ khung sườn modular monolith, pipeline không data leakage, baseline models, FastAPI, SQLAlchemy/PostgreSQL, Streamlit dashboard, Docker Compose và bộ kiểm thử đã được triển khai và kiểm chứng trên dữ liệu synthetic chuẩn schema PaySim. Chưa chạy huấn luyện/đánh giá trên file `data/raw/paysim.csv` gốc từ Kaggle.
+> **Trạng thái hiện tại:** **IMPLEMENTED & SMOKE-VERIFIED (Baseline v0.3 — `backend/` + `frontend/` Mobile-First Analytics)** — Toàn bộ khung sườn modular monolith tách biệt `backend/` và `frontend/`, pipeline không data leakage, baseline models (XGBoost + GRU Autoencoder), FastAPI, PostgreSQL/SQLAlchemy, giao diện Mobile-First Web App 100% tiếng Việt ưu tiên 6 đồ thị mô tả (React + Vite + Tailwind CSS + Recharts), Docker Compose 1-lệnh và bộ kiểm thử 25/25 `pytest` đã được kiểm chứng trên dữ liệu synthetic chuẩn schema PaySim. Chưa chạy huấn luyện/đánh giá đầy đủ trên file `data/raw/paysim.csv` gốc từ Kaggle.
 
 > **Nguyên tắc sử dụng có trách nhiệm:** Hệ thống chỉ đóng vai trò **công cụ hỗ trợ ra quyết định (decision support)**. Điểm rủi ro không phải kết luận pháp lý xác nhận gian lận; hệ thống không tự động khóa tài khoản, hủy giao dịch hoặc hoàn tiền.
 
@@ -12,7 +12,7 @@ Hệ thống hỗ trợ đánh giá rủi ro giao dịch tài chính kết hợp
 
 ```mermaid
 flowchart TD
-    U[Demo Operator / Analyst] --> UI[Streamlit Dashboard]
+    U[Demo Operator / Analyst] --> UI[Mobile-First Web App (React + Vite)]
     UI -->|HTTP JSON| API[FastAPI Backend]
     API --> VALID[Pydantic Validation]
     VALID --> FE[Past-Only Behavioral Feature Extractor]
@@ -28,21 +28,21 @@ flowchart TD
     API --> UI
 ```
 
-## 2. Cấu trúc thư mục
+## 2. Cấu trúc thư mục (Backend / Frontend tách biệt)
 
-- `src/common/`: cấu hình môi trường (`config.py`) và structured JSON logging (`logging_config.py`).
-- `src/data/`: nạp PaySim, kiểm tra schema (`loader.py`), làm sạch, loại cột leakage và chia temporal split (`preprocessing.py`).
-- `src/behavioral/`: schema đặc trưng có version (`schema.py`), hồ sơ hành vi tài khoản (`profiler.py`) và bộ trích xuất đặc trưng past-only đồng nhất batch/online (`feature_extractor.py`).
-- `src/models/`: `XGBoostFraudPredictor`, `GRUAnomalyPredictor`, bộ chỉ số đánh giá imbalanced (`evaluation.py`) và `HybridModelService` (`inference.py`).
-- `src/detection/`: `RuleEngine` (`rule_engine.py`) và `RiskAssessmentEngine` (`risk_engine.py`).
-- `src/recommendations/`: `RecommendationEngine` dạng template (`recommendation_engine.py`).
-- `database/`: ORM models SQLAlchemy 2.0 (`models.py`), quản lý kết nối (`connection.py`), repositories (`repositories/`) và cấu hình `alembic/`.
-- `api/`: FastAPI app (`main.py`), schemas (`schemas/`), routes (`routes/`) và `TransactionEvaluationService` (`services/`).
-- `dashboard/`: Streamlit UI (`app.py`) tách biệt hoàn toàn khỏi logic mô hình.
-- `scripts/`: `generate_synthetic_paysim.py`, `train_baseline.py`, `seed_demo_db.py`.
-- `notebooks/`: `01_eda.ipynb` → `04_gru_autoencoder.ipynb`.
-- `tests/`: unit tests (data, features/anti-leakage, rules/risk, models), integration tests (API) và end-to-end tests.
-- `reports/`: báo cáo kiểm toán leakage (`leakage_audit.md`), đánh giá baseline (`model_evaluation.md`) và báo cáo chi tiết triển khai (`baseline_implementation_report.md`).
+- `backend/`: Toàn bộ Backend & lõi AI/ML viết bằng Python:
+  - `backend/api/`: FastAPI (`main.py`, `routes/`, `schemas/`, `services/`).
+  - `backend/database/`: SQLAlchemy 2.0 ORM (`models.py`), `connection.py`, `repositories/`.
+  - `backend/src/`: Lõi AI & nghiệp vụ (`common/`, `data/`, `behavioral/`, `models/`, `detection/`, `recommendations/`).
+  - `backend/alembic/` & `backend/alembic.ini`: Database migrations.
+  - `backend/Dockerfile`, `backend/requirements.txt`, `backend/requirements-docker.txt`.
+- `frontend/`: Toàn bộ giao diện Mobile-First Web App (React + TypeScript + Vite + Tailwind CSS + Recharts, 100% tiếng Việt, có `frontend/Dockerfile` + `nginx.conf`).
+- `scripts/`: CLI vận hành (`generate_synthetic_paysim.py`, `train_baseline.py`, `seed_demo_db.py`, `docker_entrypoint.py`).
+- `notebooks/`: Nghiên cứu & EDA (`01_eda.ipynb` → `04_gru_autoencoder.ipynb`).
+- `tests/`: Kiểm thử tự động (`unit/`, `integration/`, `e2e/`).
+- `data/`: Dữ liệu raw (`data/raw/paysim.csv`) và processed.
+- `artifacts/`: Model artifacts đã huấn luyện (`ml/`, `dl/`, `risk_config.json`).
+- `docs/` & `reports/`: Tài liệu thiết kế, decision log và báo cáo đánh giá/kiểm toán leakage.
 
 ## 3. Cài đặt nhanh (Windows PowerShell)
 
@@ -50,8 +50,8 @@ flowchart TD
 # 1. Kích hoạt virtual environment Python 3.11
 .\.venv\Scripts\Activate.ps1
 
-# 2. (Nếu tạo mới) cài thư viện
-pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+# 2. (Nếu tạo mới) cài thư viện Python backend
+pip install -r backend/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
 
 # 3. Tạo file biến môi trường local
 Copy-Item .env.example .env
@@ -81,20 +81,34 @@ python scripts/train_baseline.py --input data/raw/paysim.csv --dataset-label pay
 python scripts/seed_demo_db.py --csv data/raw/paysim.csv --max-accounts 25
 ```
 
-### C. Khởi chạy API & Dashboard
+### C. Khởi chạy trọn bộ chỉ bằng 1 lệnh Docker Compose (Khuyến nghị)
+
+Toàn bộ **PostgreSQL + FastAPI + Mobile-First Frontend** được đóng gói sẵn trong Docker Compose. Khi chạy lần đầu, container `api` sẽ tự kiểm tra artifact & tự động seed tài khoản demo nếu DB còn trống (`AUTO_BOOTSTRAP_DEMO=true`):
+
+```powershell
+# Lần đầu (hoặc sau khi sửa code)
+docker compose up --build
+
+# Những lần sau
+docker compose up
+
+# Chạy nền (không chiếm terminal) và dừng lại khi xong
+docker compose up -d
+docker compose down
+```
+
+- **Giao diện Mobile App (Docker):** http://localhost:3000
+- **API Swagger Docs:** http://localhost:8000/docs
+
+### D. Khởi chạy chế độ phát triển local (không dùng Docker)
 
 ```powershell
 # Terminal 1 — FastAPI Backend (http://localhost:8000/docs)
-uvicorn api.main:app --reload
+.\.venv\Scripts\uvicorn.exe api.main:app --app-dir backend --reload
 
-# Terminal 2 — Streamlit Dashboard (http://localhost:8501)
-streamlit run dashboard/app.py
-```
-
-### D. Khởi chạy bằng Docker Compose (PostgreSQL + API + Dashboard)
-
-```powershell
-docker compose up --build
+# Terminal 2 — Mobile-First Frontend (http://localhost:5173)
+cd frontend
+npm run dev
 ```
 
 ## 5. Kiểm thử

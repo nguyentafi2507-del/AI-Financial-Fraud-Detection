@@ -42,3 +42,11 @@ temp/
 Thumbs.db
 .vscode/
 .idea/
+
+# Frontend (React / Vite)
+frontend/node_modules/
+frontend/dist/
+
+# Workspace local research papers & extra raw dataset folder
+Paper/
+Dataset/

@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+for _p in (str(_ROOT / "backend"), str(_ROOT)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import pandas as pd
 
@@ -17,6 +23,7 @@ def seed_database(
     csv_path: Path,
     database_url: str | None = None,
     max_accounts: int = 15,
+    nrows: int | None = None,
 ) -> tuple[int, int]:
     """Load a subset of synthetic accounts and their histories into the database."""
     settings = get_settings()
@@ -24,7 +31,7 @@ def seed_database(
     db = DatabaseManager(db_url)
     db.init_db()
 
-    raw_df = pd.read_csv(csv_path)
+    raw_df = pd.read_csv(csv_path, nrows=nrows)
     cleaned = clean_transactions(raw_df, include_target=True)
 
     # Pick accounts with rich history + one cold-start demo account

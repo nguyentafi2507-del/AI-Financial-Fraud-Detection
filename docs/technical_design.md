@@ -1,6 +1,6 @@
 # Technical Design — Version 1.0
 
-> **Status:** PROPOSED / PLANNED — chưa triển khai, chưa được runtime-verified.
+> **Status:** IMPLEMENTED & SMOKE-VERIFIED (Baseline v0.3) — toàn bộ kiến trúc `backend/` + `frontend/` và pipeline đã chạy kiểm chứng trên dữ liệu synthetic smoke (25/25 `pytest` passed); đang chờ benchmark đầy đủ trên `data/raw/paysim.csv` gốc.
 
 ## 1. System mode
 
@@ -77,13 +77,16 @@ Offline fraud labels cần được tách khỏi request inference.
 - no raw personal financial data.
 - local demo startup documented.
 
-## 9. Open decisions
+## 9. Baseline decisions locked vs Open tuning on real PaySim
 
-Các quyết định sau phải chốt sau EDA:
-- sequence length N.
-- sequence feature encoding.
-- normalization strategy.
-- anomaly reconstruction loss.
-- risk fusion weights.
-- alert thresholds.
-- exact temporal split boundaries.
+Đã chốt ở Baseline v1.0 (`backend/src/`):
+- `sequence_length = 8`, 23 tabular features + 9 sequence features (4 continuous + 5 one-hot `type`, schema `v1.0.0`).
+- Normalization: `StandardScaler` fit chỉ trên các bước không padding của chuỗi bình thường tập train.
+- Anomaly reconstruction loss: `0.70 * masked_continuous_mse + 0.30 * masked_categorical_mse`, chuẩn hóa sigmoid về `(0, 1)` quanh ngưỡng validation.
+- Temporal split mặc định 70% / 15% / 15% cắt theo biên `step` nguyên vẹn.
+- Frontend tách riêng tại `frontend/` (React + TypeScript + Vite + Tailwind CSS + Recharts, 100% tiếng Việt).
+
+Cần tinh chỉnh lại sau EDA trên `data/raw/paysim.csv` gốc:
+- Exact temporal split boundaries trên phân bố fraud thật (~0.13%).
+- Risk fusion weights và alert thresholds trên validation set của PaySim thật.
+- Probability calibration (Platt/Isotonic) và SHAP explainability cho XGBoost.

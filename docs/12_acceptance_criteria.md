@@ -1,82 +1,81 @@
 # 12 — Acceptance Criteria
 
-Dự án chỉ được xem là hoàn thành MVP khi đáp ứng các tiêu chí dưới đây.
+Dự án chỉ được xem là hoàn thành MVP `v1.0.0` khi đáp ứng đầy đủ các tiêu chí dưới đây (đã đánh dấu đúng trạng thái hiện tại `v0.3`).
 
 ## A. Data pipeline
 
-- [ ] Có hướng dẫn tải và đặt dataset.
-- [ ] Có EDA notebook.
-- [ ] Có preprocessing pipeline tái sử dụng.
-- [ ] Có temporal split.
-- [ ] Có leakage audit.
-- [ ] Có feature schema version.
+- [x] Có hướng dẫn tải và đặt dataset (`data/README.md`, đã có `data/raw/paysim.csv`).
+- [x] Có EDA notebook (`notebooks/01_eda.ipynb`, `02_behavioral_analysis.ipynb` — cần chạy lại trên PaySim thật để chốt số liệu).
+- [x] Có preprocessing pipeline tái sử dụng (`backend/src/data/`).
+- [x] Có temporal split không chồng lấn `step`.
+- [x] Có leakage audit (`reports/leakage_audit.md` + test tự động).
+- [x] Có feature schema version (`v1.0.0` tại `backend/src/behavioral/schema.py`).
 
 ## B. Behavioral analysis
 
-- [ ] Có account profile.
-- [ ] Có rolling transaction count.
-- [ ] Có amount statistics.
-- [ ] Có recipient novelty/history feature.
-- [ ] Có time gap feature.
-- [ ] Có cold-start handling.
-- [ ] Có test đảm bảo không dùng dữ liệu tương lai.
+- [x] Có account profile (`backend/src/behavioral/profiler.py`).
+- [x] Có rolling transaction count (`1h`, `24h`, `7d`).
+- [x] Có amount statistics (median, p90, max, mean, std, log-IQR).
+- [x] Có recipient novelty/history feature (`is_new_recipient`, `recipient_txn_count`, `unique_recipients_24h`).
+- [x] Có time gap feature (`time_since_last_txn`).
+- [x] Có cold-start handling (`insufficient_history` + cảnh báo minh bạch).
+- [x] Có test đảm bảo không dùng dữ liệu tương lai & khớp tuyệt đối batch vs online.
 
 ## C. AI models
 
-- [ ] XGBoost được train và lưu artifact.
-- [ ] GRU Autoencoder được train và lưu artifact.
-- [ ] Inference chạy độc lập notebook.
-- [ ] Có preprocessing artifacts.
-- [ ] Có threshold configuration.
-- [ ] Có Precision, Recall, F1, PR-AUC.
-- [ ] Có model comparison.
-- [ ] Có error analysis.
+- [x] XGBoost được train và lưu artifact (đã verify trên synthetic smoke; cần train lại trên `paysim.csv` gốc).
+- [x] GRU Autoencoder được train và lưu artifact (đã verify trên synthetic smoke; cần train lại trên `paysim.csv` gốc).
+- [x] Inference chạy độc lập notebook (`backend/src/models/inference.py`).
+- [x] Có preprocessing artifacts (`sequence_scaler.joblib`, `feature_schema.json`).
+- [x] Có threshold configuration (`metadata.json`, `artifacts/risk_config.json`).
+- [x] Có Precision, Recall, F1, PR-AUC (pipeline tính tự động trong `scripts/train_baseline.py`).
+- [ ] Có model comparison chính thức trên **PaySim gốc** (`data/raw/paysim.csv`).
+- [ ] Có error analysis (FP/FN, cold-start, amount cực trị) trên **PaySim gốc**.
 
 ## D. Risk & recommendation
 
-- [ ] Fraud score, anomaly score và rule signals được tạo.
-- [ ] Risk score có công thức/weights được ghi lại.
-- [ ] Risk thresholds được chọn từ validation.
-- [ ] Risk levels có định nghĩa.
-- [ ] Reasons gắn với signals thực tế.
-- [ ] Recommendations không tự khẳng định fraud.
-- [ ] Không có hành động tài chính tự động.
+- [x] Fraud score, anomaly score và rule signals được tạo.
+- [x] Risk score có công thức/weights được ghi lại (`artifacts/risk_config.json`).
+- [x] Risk thresholds được chọn từ validation (`tune_on_validation`).
+- [x] Risk levels có định nghĩa (`NORMAL`, `UNUSUAL`, `HIGH_RISK`).
+- [x] Reasons gắn với signals thực tế.
+- [x] Recommendations không tự khẳng định fraud.
+- [x] Không có hành động tài chính tự động.
 
 ## E. Backend & database
 
-- [ ] FastAPI chạy được.
-- [ ] Có health endpoint.
-- [ ] Có evaluate endpoint.
-- [ ] Có account profile endpoint.
-- [ ] Có assessment history endpoint.
-- [ ] Validation và error handling.
-- [ ] Assessment được lưu.
-- [ ] Model load một lần theo vòng đời ứng dụng.
+- [x] FastAPI chạy được (`backend/api/main.py`, có `CORSMiddleware`).
+- [x] Có health endpoint (`GET /health`).
+- [x] Có evaluate endpoint (`POST /api/v1/transactions/evaluate`).
+- [x] Có account profile & accounts endpoints (`GET /api/v1/accounts`, `.../profile`, `.../transactions`).
+- [x] Có assessment history endpoint (`GET /api/v1/accounts/{account_id}/assessments`).
+- [x] Validation (`extra="forbid"`) và error handling có cấu trúc (`404`, `422`, `503`, `500`).
+- [x] Assessment được lưu vào PostgreSQL / SQLite (`backend/database/`).
+- [x] Model load một lần theo vòng đời ứng dụng (FastAPI lifespan).
 
-## F. Dashboard
+## F. Mobile-First Frontend (`frontend/` — React + TypeScript + Vite + Recharts)
 
-- [ ] Có account/profile view.
-- [ ] Có form đánh giá transaction.
-- [ ] Hiển thị scores và risk level.
-- [ ] Hiển thị reasons.
-- [ ] Hiển thị recommendations.
-- [ ] Hiển thị assessment history.
+- [x] Có giao diện hồ sơ hành vi tài khoản ưu tiên 6 đồ thị mô tả tương tác.
+- [x] Có form đánh giá transaction (kèm kịch bản điền nhanh).
+- [x] Hiển thị scores, SVG Risk Gauge, Radar 5 trục và risk level.
+- [x] Hiển thị tín hiệu luật và lý do tiếng Việt.
+- [x] Hiển thị khuyến nghị Human-in-the-Loop và giới hạn sử dụng.
+- [x] Hiển thị lịch sử đánh giá & biểu đồ xu hướng điểm rủi ro.
 
 ## G. Quality & delivery
 
-- [ ] Unit tests.
-- [ ] API integration tests.
-- [ ] End-to-end smoke test.
-- [ ] Docker Compose (nếu giữ trong scope).
-- [ ] README setup/run.
-- [ ] Architecture diagram.
-- [ ] Demo scenario.
-- [ ] GitHub không chứa secrets/dataset bị hạn chế.
-- [ ] Limitations được công bố rõ.
+- [x] Unit tests (`19` tests).
+- [x] API integration tests (`5` tests).
+- [x] End-to-end smoke test (`1` test — tổng `25/25 PASSED`).
+- [x] Docker Compose 1-lệnh (`db` + `api` + `frontend` trên port `3000`).
+- [x] README setup/run và architecture diagram.
+- [x] GitHub không chứa secrets/dataset bị hạn chế (`.gitignore` chặn `.env`, `.venv`, `data/raw/*`, `Paper/`, `Dataset/`).
+- [x] Limitations được công bố rõ.
+- [ ] Demo screenshots/GIF và số liệu benchmark PaySim gốc trong README.
 
 ## Điều kiện không được bỏ qua
 
-Một dashboard đẹp không bù được:
+Một giao diện đẹp không bù được:
 - data leakage.
 - đánh giá sai do random split không phù hợp.
 - model không load được ngoài notebook.

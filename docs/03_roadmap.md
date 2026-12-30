@@ -129,21 +129,21 @@ Kết nối các model thành một hệ thống đánh giá giao dịch.
 Hoàn thiện trải nghiệm demo, kiểm thử và đóng gói.
 
 ### Công việc
-- [ ] Tạo Streamlit dashboard.
-- [ ] Hiển thị account behavioral profile.
-- [ ] Tạo form nhập giao dịch giả lập.
-- [ ] Hiển thị fraud score, anomaly score, risk score.
-- [ ] Hiển thị rule signals và lý do cảnh báo.
-- [ ] Hiển thị khuyến nghị xử lý.
-- [ ] Hiển thị lịch sử đánh giá.
-- [ ] Chạy end-to-end tests.
-- [ ] Kiểm tra edge cases và lỗi API/database.
-- [ ] Đo inference latency cơ bản.
-- [ ] Tạo Dockerfile và docker-compose.
-- [ ] Viết README hướng dẫn setup/run.
-- [ ] Tạo architecture diagram.
-- [ ] Chuẩn bị demo script và screenshots.
-- [ ] Rà soát GitHub repository.
+- [x] Tạo Mobile-First Web App (`frontend/` — React + TypeScript + Vite + Tailwind CSS + Recharts, 100% tiếng Việt).
+- [x] Hiển thị account behavioral profile kèm 6 đồ thị mô tả tương tác.
+- [x] Tạo form nhập giao dịch giả lập (kèm 3 kịch bản mẫu điền nhanh).
+- [x] Hiển thị fraud score, anomaly score, risk score (SVG Risk Gauge + Radar 5 trục).
+- [x] Hiển thị rule signals và lý do cảnh báo.
+- [x] Hiển thị khuyến nghị xử lý (Human-in-the-Loop).
+- [x] Hiển thị lịch sử đánh giá & xu hướng điểm rủi ro.
+- [x] Chạy end-to-end tests (`25/25 pytest` passed).
+- [x] Kiểm tra edge cases và lỗi API/database.
+- [x] Đo inference latency cơ bản (`median = 18.73 ms`, `p95 = 20.31 ms`).
+- [x] Tạo `backend/Dockerfile`, `frontend/Dockerfile` và `docker-compose.yml` 1-lệnh.
+- [x] Viết README hướng dẫn setup/run và architecture diagram.
+- [ ] Chạy huấn luyện, đánh giá & error analysis đầy đủ trên `data/raw/paysim.csv` gốc.
+- [ ] Chuẩn bị demo script, screenshots và cập nhật số liệu PaySim thật.
+- [ ] Rà soát GitHub repository & gắn tag release `v1.0.0`.
 
 ### Deliverables
 - Dashboard hoạt động.
@@ -190,6 +190,6 @@ Không cắt:
 
 **P0 — Bắt buộc:** data pipeline, behavioral features, XGBoost, GRU Autoencoder, risk engine, API, tests.
 
-**P1 — Nên có:** PostgreSQL, Streamlit, Docker, model comparison, latency report.
+**P1 — Nên có:** PostgreSQL, Mobile-First Frontend (`frontend/`), Docker Compose, model comparison, latency report.
 
 **P2 — Để sau:** LLM, MLflow, authentication nâng cao, cloud deployment, streaming/Kafka.
