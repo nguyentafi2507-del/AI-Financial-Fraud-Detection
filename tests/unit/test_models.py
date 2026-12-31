@@ -74,10 +74,13 @@ def test_xgboost_and_gru_save_load_and_predict_contract(
 
     reloaded_gru = GRUAnomalyPredictor()
     reloaded_gru.load_artifacts(dl_dir)
+    assert reloaded_gru.normalization_mode == "log10_sigmoid"
     gru_preds = reloaded_gru.predict(batch.sequences[te_mask], batch.sequence_masks[te_mask])
     assert gru_preds.shape == (int(te_mask.sum()),)
     assert np.all(np.isfinite(gru_preds))
     assert float(gru_preds.min()) >= 0.0 and float(gru_preds.max()) <= 1.0
+    # Verify log10 normalization spreads anomaly scores instead of collapsing to 0.50
+    assert float(np.std(gru_preds)) > 0.01
 
 
 def test_hybrid_service_fails_loudly_when_artifacts_missing(tmp_path: Path) -> None:

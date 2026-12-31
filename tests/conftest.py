@@ -44,6 +44,7 @@ def trained_artifacts_dir(tmp_path_factory: pytest.TempPathFactory, synthetic_pa
         dataset_label="pytest_synthetic_smoke",
         gru_epochs=3,
         xgb_estimators=25,
+        show_progress=False,
     )
     return artifact_dir
 

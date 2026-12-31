@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Any
 
 import pandas as pd
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from database.models import Account, AccountProfileSnapshot, Transaction
@@ -93,6 +93,64 @@ class AccountRepository:
             Transaction.amount,
             Transaction.created_at,
         ).where(Transaction.account_id == str(account_id))
+
+        if max_step is not None:
+            stmt = stmt.where(Transaction.step <= int(max_step))
+        if exclude_transaction_id is not None:
+            stmt = stmt.where(Transaction.transaction_id != str(exclude_transaction_id))
+
+        stmt = stmt.order_by(Transaction.step.asc(), Transaction.created_at.asc(), Transaction.transaction_id.asc())
+        rows = self.session.execute(stmt).all()
+
+        if not rows:
+            return pd.DataFrame(
+                columns=[
+                    "transaction_id",
+                    "account_id",
+                    "recipient_id",
+                    "step",
+                    "transaction_type",
+                    "amount",
+                    "event_order",
+                ]
+            )
+
+        records = [
+            {
+                "transaction_id": r.transaction_id,
+                "account_id": r.account_id,
+                "recipient_id": r.recipient_id,
+                "step": int(r.step),
+                "transaction_type": str(r.transaction_type),
+                "amount": float(r.amount),
+                "event_order": idx,
+            }
+            for idx, r in enumerate(rows)
+        ]
+        return pd.DataFrame(records)
+
+    def get_prior_context_transactions_df(
+        self,
+        account_id: str,
+        recipient_id: str,
+        max_step: int | None = None,
+        exclude_transaction_id: str | None = None,
+    ) -> pd.DataFrame:
+        """Fetch past-only transactions for BOTH sender and recipient without reading labels."""
+        stmt = select(
+            Transaction.transaction_id,
+            Transaction.account_id,
+            Transaction.recipient_id,
+            Transaction.step,
+            Transaction.transaction_type,
+            Transaction.amount,
+            Transaction.created_at,
+        ).where(
+            or_(
+                Transaction.account_id == str(account_id),
+                Transaction.recipient_id == str(recipient_id),
+            )
+        )
 
         if max_step is not None:
             stmt = stmt.where(Transaction.step <= int(max_step))

@@ -40,6 +40,7 @@ class TransactionEvaluateRequest(BaseModel):
     step: int = Field(..., ge=0, le=10_000_000)
     transaction_type: str = Field(..., min_length=1, max_length=32)
     amount: float = Field(..., ge=0.0)
+    old_balance_org: float | None = Field(default=None, ge=0.0)
 
     @field_validator("transaction_id", "account_id", "recipient_id")
     @classmethod
@@ -54,6 +55,15 @@ class TransactionEvaluateRequest(BaseModel):
     def validate_finite_amount(cls, value: float) -> float:
         if not math.isfinite(value) or value < 0.0:
             raise ValueError("Amount must be a finite, non-negative number.")
+        return float(value)
+
+    @field_validator("old_balance_org")
+    @classmethod
+    def validate_finite_balance(cls, value: float | None) -> float | None:
+        if value is None:
+            return None
+        if not math.isfinite(value) or value < 0.0:
+            raise ValueError("old_balance_org must be a finite, non-negative number.")
         return float(value)
 
     @field_validator("transaction_type")

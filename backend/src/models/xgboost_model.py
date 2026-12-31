@@ -6,7 +6,7 @@ import json
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import joblib
 import numpy as np
@@ -22,19 +22,38 @@ from src.models.evaluation import evaluate_scores, select_threshold_on_validatio
 
 @dataclass(frozen=True)
 class XGBoostTrainingConfig:
-    """Baseline XGBoost hyperparameters."""
+    """Enhanced XGBoost hyperparameters with regularization and early stopping."""
 
-    n_estimators: int = 150
-    max_depth: int = 5
+    n_estimators: int = 300
+    max_depth: int = 6
     learning_rate: float = 0.05
     subsample: float = 0.8
     colsample_bytree: float = 0.8
-    min_child_weight: float = 1.0
-    reg_lambda: float = 1.0
+    min_child_weight: float = 5.0
+    reg_alpha: float = 0.1
+    reg_lambda: float = 2.0
+    early_stopping_rounds: int | None = 30
+    max_scale_pos_weight: float = 100.0
+    device: str = "auto"
     random_state: int = 42
     n_jobs: int = 4
     scale_pos_weight: float | None = None
     min_precision_floor: float | None = None
+
+
+def _resolve_xgb_device(requested: str) -> str:
+    """Resolve 'auto' to 'cuda' if a CUDA GPU is available and usable, otherwise 'cpu'."""
+    req = str(requested).strip().lower()
+    if req in {"cpu", "cuda", "gpu"}:
+        return "cuda" if req == "gpu" else req
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            return "cuda"
+    except Exception:
+        pass
+    return "cpu"
 
 
 class XGBoostFraudPredictor(BasePredictor):
@@ -63,6 +82,7 @@ class XGBoostFraudPredictor(BasePredictor):
         schema: FeatureSchema | None = None,
         config: XGBoostTrainingConfig | None = None,
         dataset_info: dict[str, Any] | None = None,
+        progress_callback: Callable[[int, int, float | None], None] | None = None,
     ) -> dict[str, Any]:
         """Train XGBoost strictly on train split and select operating threshold on val split."""
         cfg = config or XGBoostTrainingConfig()
@@ -78,33 +98,85 @@ class XGBoostFraudPredictor(BasePredictor):
         if pos_count == 0 or neg_count == 0:
             raise ValueError("Training target must contain both positive and negative classes.")
 
+        raw_ratio = float(neg_count / max(pos_count, 1))
         spw = (
             float(cfg.scale_pos_weight)
             if cfg.scale_pos_weight is not None
-            else float(neg_count / max(pos_count, 1))
+            else float(min(raw_ratio, cfg.max_scale_pos_weight))
         )
 
-        model = xgb.XGBClassifier(
-            n_estimators=cfg.n_estimators,
-            max_depth=cfg.max_depth,
-            learning_rate=cfg.learning_rate,
-            subsample=cfg.subsample,
-            colsample_bytree=cfg.colsample_bytree,
-            min_child_weight=cfg.min_child_weight,
-            reg_lambda=cfg.reg_lambda,
-            scale_pos_weight=spw,
-            objective="binary:logistic",
-            eval_metric="aucpr",
-            tree_method="hist",
-            random_state=cfg.random_state,
-            n_jobs=cfg.n_jobs,
+        use_early_stopping = (
+            cfg.early_stopping_rounds is not None
+            and cfg.early_stopping_rounds > 0
+            and int(np.sum(y_va == 1)) > 0
+            and int(np.sum(y_va == 0)) > 0
+            and cfg.n_estimators > cfg.early_stopping_rounds
         )
-        model.fit(
-            X_train.to_numpy(dtype=np.float32),
-            y_tr,
-            eval_set=[(X_val.to_numpy(dtype=np.float32), y_va)],
-            verbose=False,
-        )
+
+        callbacks: list[xgb.callback.TrainingCallback] = []
+        if progress_callback is not None:
+            total_rounds = int(cfg.n_estimators)
+
+            class _ProgressCallback(xgb.callback.TrainingCallback):
+                def after_iteration(
+                    self,
+                    model: xgb.Booster,
+                    epoch: int,
+                    evals_log: dict[str, dict[str, list[float]]],
+                ) -> bool:
+                    val_score: float | None = None
+                    val_dict = evals_log.get("validation_0", {})
+                    if "aucpr" in val_dict and val_dict["aucpr"]:
+                        raw_v = val_dict["aucpr"][-1]
+                        val_score = float(raw_v[0] if isinstance(raw_v, tuple) else raw_v)
+                    progress_callback(epoch + 1, total_rounds, val_score)
+                    return False
+
+            callbacks.append(_ProgressCallback())
+
+        resolved_device = _resolve_xgb_device(cfg.device)
+
+        def _build_and_fit(target_device: str) -> xgb.XGBClassifier:
+            est = xgb.XGBClassifier(
+                n_estimators=cfg.n_estimators,
+                max_depth=cfg.max_depth,
+                learning_rate=cfg.learning_rate,
+                subsample=cfg.subsample,
+                colsample_bytree=cfg.colsample_bytree,
+                min_child_weight=cfg.min_child_weight,
+                reg_alpha=cfg.reg_alpha,
+                reg_lambda=cfg.reg_lambda,
+                scale_pos_weight=spw,
+                objective="binary:logistic",
+                eval_metric="aucpr",
+                early_stopping_rounds=cfg.early_stopping_rounds if use_early_stopping else None,
+                callbacks=callbacks if callbacks else None,
+                tree_method="hist",
+                device=target_device,
+                random_state=cfg.random_state,
+                n_jobs=cfg.n_jobs,
+            )
+            est.fit(
+                X_train.to_numpy(dtype=np.float32),
+                y_tr,
+                eval_set=[(X_val.to_numpy(dtype=np.float32), y_va)],
+                verbose=False,
+            )
+            return est
+
+        try:
+            model = _build_and_fit(resolved_device)
+        except Exception:
+            if resolved_device != "cpu":
+                resolved_device = "cpu"
+                model = _build_and_fit("cpu")
+            else:
+                raise
+        # Clear transient training callbacks before saving/pickling the estimator
+        model.callbacks = None
+        # Switch estimator to CPU for fast zero-warning inference on NumPy arrays
+        if resolved_device != "cpu" and hasattr(model, "set_params"):
+            model.set_params(device="cpu")
 
         self.model = model
         self.schema = active_schema
@@ -118,15 +190,30 @@ class XGBoostFraudPredictor(BasePredictor):
         train_scores = self.predict(X_train)
         train_metrics = evaluate_scores(y_tr, train_scores, self.threshold)
 
+        booster = model.get_booster()
+        raw_gain = booster.get_score(importance_type="gain")
+        feature_importances: dict[str, float] = {}
+        for idx, feat_name in enumerate(active_schema.tabular_features):
+            val = raw_gain.get(f"f{idx}", 0.0)
+            if val > 0.0:
+                feature_importances[feat_name] = round(float(val), 4)
+        top_importances = dict(
+            sorted(feature_importances.items(), key=lambda kv: kv[1], reverse=True)[:15]
+        )
+
         self.metadata = {
             "model_name": "xgboost_fraud_classifier",
             "model_version": MODEL_BUNDLE_VERSION,
             "feature_schema_version": active_schema.version,
             "trained_at_utc": datetime.now(timezone.utc).isoformat(),
+            "device": resolved_device,
             "probability_calibrated": False,
             "scale_pos_weight": spw,
+            "raw_class_imbalance_ratio": round(raw_ratio, 3),
+            "best_iteration": int(getattr(model, "best_iteration", cfg.n_estimators - 1)),
             "threshold": self.threshold,
             "threshold_selection_protocol": "validation_max_f1",
+            "top_feature_importances_gain": top_importances,
             "config": asdict(cfg),
             "train_metrics": train_metrics.to_dict(),
             "validation_metrics": val_metrics.to_dict(),
@@ -171,6 +258,9 @@ class XGBoostFraudPredictor(BasePredictor):
 
         try:
             self.model = joblib.load(model_path)
+            # Run inference on CPU NumPy arrays cleanly across both GPU hosts and CPU Docker containers
+            if self.model is not None and hasattr(self.model, "set_params"):
+                self.model.set_params(device="cpu")
             self.schema = FeatureSchema.from_dict(
                 json.loads(schema_path.read_text(encoding="utf-8"))
             )

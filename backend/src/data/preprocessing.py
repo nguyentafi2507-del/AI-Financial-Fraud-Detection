@@ -81,6 +81,7 @@ def clean_transactions(
         "nameOrig": "account_id",
         "nameDest": "recipient_id",
         "type": "transaction_type",
+        "oldbalanceOrg": "old_balance_org",
         "isFraud": "is_fraud",
     }
     working = working.rename(columns={k: v for k, v in rename_map.items() if k in working.columns})
@@ -95,6 +96,13 @@ def clean_transactions(
     working["transaction_type"] = working["transaction_type"].astype(str).str.strip().str.upper()
     working["account_id"] = working["account_id"].astype(str).str.strip()
     working["recipient_id"] = working["recipient_id"].astype(str).str.strip()
+
+    has_old_balance = "old_balance_org" in working.columns
+    if has_old_balance:
+        working["old_balance_org"] = pd.to_numeric(working["old_balance_org"], errors="raise").astype(float)
+        valid_bal = working["old_balance_org"].dropna()
+        if not np.all(np.isfinite(valid_bal)) or (valid_bal < 0).any():
+            raise ValueError("Invalid negative or non-finite old_balance_org encountered during cleaning.")
 
     # Validate finite non-negative amounts and valid types
     if not np.all(np.isfinite(working["amount"])) or (working["amount"] < 0).any():
@@ -126,6 +134,8 @@ def clean_transactions(
         "amount",
         "event_order",
     ]
+    if has_old_balance:
+        keep_cols.append("old_balance_org")
     if include_target and "is_fraud" in working.columns:
         working["is_fraud"] = working["is_fraud"].astype(int)
         keep_cols.append("is_fraud")

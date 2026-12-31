@@ -37,7 +37,8 @@ def test_rule_engine_triggers_expected_signals_on_suspicious_burst() -> None:
         recipient_id="R_BRAND_NEW",
         step=100,
         transaction_type="CASH_OUT",
-        amount=150_000.0,
+        amount=650_000.0,
+        old_balance_org=650_000.0,
     )
     extracted = extractor.extract_for_transaction(target, _established_history())
     result = engine.evaluate(target, extracted)
@@ -48,7 +49,35 @@ def test_rule_engine_triggers_expected_signals_on_suspicious_burst() -> None:
     assert "SHORT_INTERVAL_REPEATED_TRANSFERS" in triggered_ids
     assert "LARGE_OUTBOUND_TRANSFER" in triggered_ids
     assert "UNUSUAL_TRANSACTION_TYPE" in triggered_ids
+    assert "ACCOUNT_BALANCE_DEPLETION" in triggered_ids
     assert 0.5 <= result.rule_score <= 1.0
+
+
+def test_rule_engine_detects_recipient_inbound_fan_in() -> None:
+    extractor = BehavioralFeatureExtractor()
+    engine = RuleEngine()
+    history = pd.DataFrame(
+        [
+            {"transaction_id": "m1", "account_id": "S1", "recipient_id": "C_MULE_1", "step": 100, "transaction_type": "TRANSFER", "amount": 50_000.0},
+            {"transaction_id": "m2", "account_id": "S2", "recipient_id": "C_MULE_1", "step": 101, "transaction_type": "TRANSFER", "amount": 60_000.0},
+            {"transaction_id": "m3", "account_id": "S3", "recipient_id": "C_MULE_1", "step": 102, "transaction_type": "TRANSFER", "amount": 70_000.0},
+        ]
+    )
+    target = TransactionRecord(
+        transaction_id="m4",
+        account_id="S_COLD",
+        recipient_id="C_MULE_1",
+        step=103,
+        transaction_type="TRANSFER",
+        amount=80_000.0,
+        old_balance_org=80_000.0,
+    )
+    extracted = extractor.extract_for_transaction(target, history)
+    result = engine.evaluate(target, extracted)
+    triggered_ids = {s.rule_id for s in result.triggered_signals}
+    assert "RECIPIENT_HIGH_INBOUND_VELOCITY" in triggered_ids
+    assert "ACCOUNT_BALANCE_DEPLETION" in triggered_ids
+    assert result.rule_score >= 0.60
 
 
 def test_rule_engine_cold_start_does_not_inflate_score() -> None:

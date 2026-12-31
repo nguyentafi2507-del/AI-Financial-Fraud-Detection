@@ -217,3 +217,46 @@ def test_feature_schema_rejects_prohibited_columns() -> None:
         schema.validate_no_prohibited_columns(["amount_log", "isFraud"])
     with pytest.raises(FeatureSchemaMismatchError, match="Prohibited"):
         schema.validate_no_prohibited_columns(["amount_log", "newbalanceOrig"])
+
+
+def test_recipient_rolling_and_balance_features_parity() -> None:
+    """Recipient inbound rolling features and pre-transaction balance signals match batch vs online."""
+    extractor = BehavioralFeatureExtractor()
+    df = pd.DataFrame(
+        [
+            {"transaction_id": "t1", "account_id": "A1", "recipient_id": "C_MULE", "step": 10, "transaction_type": "TRANSFER", "amount": 50_000.0, "old_balance_org": 200_000.0, "event_order": 0},
+            {"transaction_id": "t2", "account_id": "A2", "recipient_id": "C_MULE", "step": 11, "transaction_type": "TRANSFER", "amount": 75_000.0, "old_balance_org": 75_000.0, "event_order": 1},
+            {"transaction_id": "t3", "account_id": "A3", "recipient_id": "M_SHOP", "step": 12, "transaction_type": "PAYMENT", "amount": 500.0, "old_balance_org": 10_000.0, "event_order": 2},
+            {"transaction_id": "t4", "account_id": "A4", "recipient_id": "C_MULE", "step": 12, "transaction_type": "TRANSFER", "amount": 100_000.0, "old_balance_org": 100_000.0, "event_order": 3},
+        ]
+    )
+    batch = extractor.extract_batch(df)
+
+    # Row 3 (t4): C_MULE had 2 prior txns from 2 unique senders (A1, A2) in last 24h & 1 in last 1h
+    assert batch.tabular_df.loc[3, "dest_txn_count_24h"] == 2.0
+    assert batch.tabular_df.loc[3, "dest_txn_count_1h"] == 1.0
+    assert batch.tabular_df.loc[3, "dest_unique_senders_24h"] == 2.0
+    assert batch.tabular_df.loc[3, "dest_is_merchant"] == 0.0
+    assert batch.tabular_df.loc[3, "is_emptying_account"] == 1.0
+    assert batch.tabular_df.loc[2, "dest_is_merchant"] == 1.0
+
+    # Online parity check against batch for every row
+    for idx in range(len(df)):
+        row = df.iloc[idx]
+        target = TransactionRecord(
+            transaction_id=str(row["transaction_id"]),
+            account_id=str(row["account_id"]),
+            recipient_id=str(row["recipient_id"]),
+            step=int(row["step"]),
+            transaction_type=str(row["transaction_type"]),
+            amount=float(row["amount"]),
+            old_balance_org=float(row["old_balance_org"]),
+        )
+        single = extractor.extract_for_transaction(target, df.iloc[:idx])
+        np.testing.assert_allclose(
+            single.feature_vector,
+            batch.tabular_df.iloc[idx].to_numpy(dtype=np.float32),
+            atol=1e-6,
+        )
+        np.testing.assert_allclose(single.sequence, batch.sequences[idx], atol=1e-6)
+        np.testing.assert_array_equal(single.sequence_mask, batch.sequence_masks[idx])

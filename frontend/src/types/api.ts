@@ -64,6 +64,7 @@ export interface TransactionEvaluateRequest {
   step: number
   transaction_type: TransactionType
   amount: number
+  old_balance_org?: number | null
 }
 
 export interface TransactionEvaluateResponse {

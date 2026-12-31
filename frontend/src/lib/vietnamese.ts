@@ -109,6 +109,8 @@ export const RULE_LABELS_VI: Record<string, string> = {
   SHORT_INTERVAL_REPEATED_TRANSFERS: 'Chuyển/rút tiền liên tiếp gấp',
   UNUSUAL_TRANSACTION_TYPE: 'Loại giao dịch khác thói quen',
   LARGE_OUTBOUND_TRANSFER: 'Giao dịch chuyển/rút giá trị lớn',
+  ACCOUNT_BALANCE_DEPLETION: 'Rút cạn gần toàn bộ số dư',
+  RECIPIENT_HIGH_INBOUND_VELOCITY: 'Người nhận thu tiền dồn dập (24h)',
   INSUFFICIENT_HISTORY: 'Thiếu lịch sử (Cold-start)',
 }
 
@@ -133,6 +135,10 @@ const EXACT_VI: Record<string, string> = {
     'Kiểm tra kỹ mã người nhận mới để tránh nhập nhầm hoặc bị giả mạo tài khoản.',
   'Review recent transactions within the last 24 hours to confirm all rapid transfers were authorized.':
     'Rà soát lại các giao dịch trong 24 giờ gần nhất để chắc chắn mọi giao dịch liên tiếp đều do bạn thực hiện.',
+  'Confirm whether transferring nearly the full available balance was intentional before authorizing.':
+    'Xác nhận lại xem việc chuyển gần như toàn bộ số dư khả dụng có phải chủ ý của bạn trước khi phê duyệt.',
+  'Verify the recipient account details carefully, as the destination has unusually high recent inbound activity.':
+    'Kiểm tra kỹ thông tin tài khoản người nhận vì tài khoản đích đang nhận lượng giao dịch vào cao bất thường trong 24 giờ gần đây.',
   'Collect additional account transaction history before relying heavily on behavioral deviation signals.':
     'Cần thêm lịch sử giao dịch trước khi phụ thuộc nhiều vào tín hiệu so sánh độ lệch hành vi.',
   'This is an automated risk assessment for decision support, not confirmation of fraud.':

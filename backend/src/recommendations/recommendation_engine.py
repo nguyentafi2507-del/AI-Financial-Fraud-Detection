@@ -104,6 +104,14 @@ class RecommendationEngine:
             recommendations.append(
                 "Review recent transactions within the last 24 hours to confirm all rapid transfers were authorized."
             )
+        if "ACCOUNT_BALANCE_DEPLETION" in triggered_ids:
+            recommendations.append(
+                "Confirm whether transferring nearly the full available balance was intentional before authorizing."
+            )
+        if "RECIPIENT_HIGH_INBOUND_VELOCITY" in triggered_ids:
+            recommendations.append(
+                "Verify the recipient account details carefully, as the destination has unusually high recent inbound activity."
+            )
         if assessment.insufficient_history:
             recommendations.append(
                 "Collect additional account transaction history before relying heavily on behavioral deviation signals."

@@ -11,6 +11,7 @@ Supports both real PaySim (`data/raw/paysim.csv`) and synthetic smoke datasets
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import sys
 import time
@@ -30,6 +31,7 @@ from src.behavioral.feature_extractor import BehavioralFeatureExtractor
 from src.behavioral.schema import get_default_feature_schema
 from src.common.config import PROJECT_ROOT, get_settings
 from src.common.logging_config import configure_logging, get_logger
+from src.common.progress import ConsoleProgress, format_duration
 from src.data.loader import PaySimDataLoader
 from src.data.preprocessing import (
     TemporalSplitConfig,
@@ -135,12 +137,14 @@ def _format_markdown_evaluation_report(
             "### XGBoost Fraud Classifier",
             f"- **Schema version:** `{xgb_meta['feature_schema_version']}`",
             f"- **scale_pos_weight (train only):** `{xgb_meta['scale_pos_weight']:.3f}`",
+            f"- **Best iteration:** `{xgb_meta.get('best_iteration', 'N/A')}`",
             f"- **Validation-selected threshold:** `{xgb_meta['threshold']:.4f}` (`{xgb_meta['threshold_selection_protocol']}`)",
             f"- **Probability calibrated:** `{xgb_meta['probability_calibrated']}`",
             "",
             "### GRU Sequence Autoencoder",
             f"- **Sequence length:** `{gru_meta['sequence_length']}` | **Normal train sequences:** `{gru_meta['normal_train_sequences']:,}`",
             f"- **Reconstruction loss formula:** `{gru_meta['reconstruction_error_definition']}`",
+            f"- **Normalization mode:** `{gru_meta.get('normalization_mode', 'linear_sigmoid')}` (scale=`{gru_meta['error_scale']:.4f}`)",
             f"- **Validation raw threshold:** `{gru_meta['raw_error_threshold']:.6f}` (`{gru_meta['threshold_selection_protocol']}`)",
             f"- **Validation normal error stats:** median=`{gru_meta['val_normal_error_stats']['median']:.5f}`, "
             f"p95=`{gru_meta['val_normal_error_stats']['p95']:.5f}`, p99=`{gru_meta['val_normal_error_stats']['p99']:.5f}`",
@@ -183,56 +187,104 @@ def run_training_pipeline(
     dataset_label: str = "paysim",
     nrows: int | None = None,
     gru_epochs: int = 12,
-    xgb_estimators: int = 120,
+    xgb_estimators: int = 300,
+    gru_max_train_seqs: int | None = 1_000_000,
+    show_progress: bool = True,
 ) -> dict[str, Any]:
     """Execute full reproducible baseline training and evaluation pipeline."""
     start = time.perf_counter()
     settings = get_settings()
     configure_logging(settings.log_level)
 
+    prog = ConsoleProgress(enabled=show_progress)
+    prog.header(
+        f"Training Pipeline ({dataset_label}) | input={input_csv} | nrows={nrows or 'ALL'} "
+        f"| xgb_estimators={xgb_estimators} | gru_epochs={gru_epochs}"
+    )
+
+    prog.stage(1, 7, "Loading CSV, cleaning leakage columns & creating temporal split")
     loader = PaySimDataLoader(strict_types=True)
     raw_df, integrity = loader.load_csv(input_csv, nrows=nrows)
 
     cleaned_df = clean_transactions(raw_df, include_target=True)
-    split = temporal_train_val_test_split(cleaned_df, config=TemporalSplitConfig())
+    del raw_df
+    gc.collect()
 
+    split = temporal_train_val_test_split(cleaned_df, config=TemporalSplitConfig())
+    split_meta = split.metadata()
+    train_end_step = split.train_end_step
+    val_end_step = split.val_end_step
+    split_summaries = split.summaries
+    del split
+    gc.collect()
+
+    prog.info(
+        f"Loaded {integrity.row_count:,} rows ({integrity.fraud_count:,} fraud, "
+        f"steps {integrity.min_step}->{integrity.max_step})"
+    )
+    for s_name in ("train", "val", "test"):
+        sm = split_summaries[s_name]
+        prog.info(
+            f"Split [{s_name:5s}]: {sm.row_count:>9,} rows | steps {sm.min_step}..{sm.max_step} "
+            f"| fraud={sm.fraud_count:,} ({sm.fraud_rate * 100:.3f}%)"
+        )
+
+    prog.stage(2, 7, "Extracting past-only behavioral features (37 tabular + 8x13 sequences)")
     schema = get_default_feature_schema(sequence_length=settings.sequence_length)
     extractor = BehavioralFeatureExtractor(schema=schema)
 
+    fe_bar = prog.make_bar_updater("Features", total=len(cleaned_df), unit="rows")
     # Extract past-only features sequentially over the chronologically ordered full timeline.
     # Because each transaction at step T ONLY accesses rows strictly before it (and never
     # reads labels or future steps), computing along the timeline preserves realistic prior
     # account history across split boundaries without any future leakage!
-    full_batch = extractor.extract_batch(cleaned_df)
+    full_batch = extractor.extract_batch(
+        cleaned_df,
+        progress_callback=lambda done, _total: fe_bar(done),
+    )
 
-    train_mask = (cleaned_df["step"] <= split.train_end_step).to_numpy()
-    val_mask = (
-        (cleaned_df["step"] > split.train_end_step)
-        & (cleaned_df["step"] <= split.val_end_step)
-    ).to_numpy()
-    test_mask = (cleaned_df["step"] > split.val_end_step).to_numpy()
+    # `cleaned_df` is strictly sorted by `step`, so temporal splits are contiguous slices!
+    # Using contiguous slice views avoids copying multi-GB sequence tensors in RAM.
+    steps_arr = cleaned_df["step"].to_numpy(dtype=np.int64)
+    n_train = int(np.searchsorted(steps_arr, train_end_step, side="right"))
+    n_val_end = int(np.searchsorted(steps_arr, val_end_step, side="right"))
 
     y_all = cleaned_df["is_fraud"].to_numpy(dtype=int)
+    val_amounts = cleaned_df["amount"].to_numpy(dtype=np.float64)[n_train:n_val_end].copy()
+    test_amounts = cleaned_df["amount"].to_numpy(dtype=np.float64)[n_val_end:].copy()
+    val_tx_types = cleaned_df["transaction_type"].to_numpy(dtype=str)[n_train:n_val_end].copy()
+    test_tx_types = cleaned_df["transaction_type"].to_numpy(dtype=str)[n_val_end:].copy()
+    del cleaned_df, steps_arr
+    gc.collect()
 
-    X_train = full_batch.tabular_df.loc[train_mask].reset_index(drop=True)
-    y_train = y_all[train_mask]
-    X_val = full_batch.tabular_df.loc[val_mask].reset_index(drop=True)
-    y_val = y_all[val_mask]
-    X_test = full_batch.tabular_df.loc[test_mask].reset_index(drop=True)
-    y_test = y_all[test_mask]
+    X_train = full_batch.tabular_df.iloc[:n_train]
+    y_train = y_all[:n_train]
+    X_val = full_batch.tabular_df.iloc[n_train:n_val_end]
+    y_val = y_all[n_train:n_val_end]
+    X_test = full_batch.tabular_df.iloc[n_val_end:]
+    y_test = y_all[n_val_end:]
 
-    seq_train, msk_train = full_batch.sequences[train_mask], full_batch.sequence_masks[train_mask]
-    seq_val, msk_val = full_batch.sequences[val_mask], full_batch.sequence_masks[val_mask]
-    seq_test, msk_test = full_batch.sequences[test_mask], full_batch.sequence_masks[test_mask]
+    seq_train, msk_train = full_batch.sequences[:n_train], full_batch.sequence_masks[:n_train]
+    seq_val, msk_val = full_batch.sequences[n_train:n_val_end], full_batch.sequence_masks[n_train:n_val_end]
+    seq_test, msk_test = full_batch.sequences[n_val_end:], full_batch.sequence_masks[n_val_end:]
+    hist_val = full_batch.history_counts[n_train:n_val_end]
+    hist_test = full_batch.history_counts[n_val_end:]
 
     dataset_info = {
         "dataset_label": dataset_label,
         "source_file": integrity.source_path,
         "sha256_prefix": integrity.sha256_prefix,
-        "split": split.metadata(),
+        "split": split_meta,
     }
 
     # 1. Train XGBoost supervised baseline
+    prog.stage(3, 7, f"Training XGBoost Fraud Classifier (max {xgb_estimators} trees, early stopping=30)")
+    xgb_bar = prog.make_bar_updater("XGBoost", total=xgb_estimators, unit="trees", min_interval_sec=0.25)
+
+    def _on_xgb_round(done: int, _total: int, val_aucpr: float | None) -> None:
+        extra = f"val_aucpr={val_aucpr:.4f}" if val_aucpr is not None else ""
+        xgb_bar(done, extra=extra)
+
     xgb_predictor = XGBoostFraudPredictor()
     xgb_meta = xgb_predictor.fit(
         X_train=X_train,
@@ -242,11 +294,56 @@ def run_training_pipeline(
         schema=schema,
         config=XGBoostTrainingConfig(n_estimators=xgb_estimators),
         dataset_info=dataset_info,
+        progress_callback=_on_xgb_round,
     )
+    # Finish bar line cleanly if early stopping halted before xgb_estimators
+    if prog.enabled and prog._is_tty:
+        prog.stream.write("\n")
+        prog.stream.flush()
     xgb_predictor.save_artifacts(artifact_dir / "ml")
+    val_m = xgb_meta["validation_metrics"]
+    prog.info(
+        f"XGBoost done [device={xgb_meta.get('device', 'cpu')}] | best_iter={xgb_meta['best_iteration']} "
+        f"| val_thr={xgb_meta['threshold']:.4f} | val_PR-AUC={val_m['pr_auc']:.4f} | val_F1={val_m['f1']:.4f}"
+    )
 
     # 2. Train GRU Autoencoder on normal training sequences only
     gru_predictor = GRUAnomalyPredictor()
+    normal_cnt = int(np.sum(y_train == 0))
+    eff_gru_cap = gru_max_train_seqs if (gru_max_train_seqs is not None and gru_max_train_seqs > 0) else None
+    used_normal_cnt = min(normal_cnt, eff_gru_cap) if eff_gru_cap is not None else normal_cnt
+    dev_label = str(gru_predictor.device)
+    if gru_predictor.device.type == "cuda":
+        import torch
+
+        dev_label = f"cuda ({torch.cuda.get_device_name(0)})"
+    prog.stage(
+        4,
+        7,
+        f"Training GRU Sequence Autoencoder ({gru_epochs} epochs on {used_normal_cnt:,}/{normal_cnt:,} normal seqs, device={dev_label})",
+    )
+    gru_start = time.perf_counter()
+    epoch_bars: dict[int, Any] = {}
+
+    def _on_gru_batch(epoch_i: int, total_ep: int, batch_i: int, total_b: int, avg_loss: float) -> None:
+        if epoch_i not in epoch_bars:
+            epoch_bars[epoch_i] = prog.make_bar_updater(
+                f"Epoch {epoch_i:02d}/{total_ep:02d}",
+                total=total_b,
+                unit="batch",
+                min_interval_sec=0.5,
+            )
+        epoch_bars[epoch_i](batch_i, extra=f"loss={avg_loss:.5f}")
+
+    def _on_gru_epoch(epoch_i: int, total_ep: int, epoch_loss: float, lr: float, is_best: bool) -> None:
+        elapsed_gru = time.perf_counter() - gru_start
+        eta_gru = (elapsed_gru / epoch_i) * (total_ep - epoch_i)
+        mark = " *best*" if is_best else ""
+        prog.info(
+            f"Epoch {epoch_i:02d}/{total_ep:02d} finished | loss={epoch_loss:.6f} | lr={lr:.5f} "
+            f"| GRU elapsed={format_duration(elapsed_gru)} | GRU ETA={format_duration(eta_gru)}{mark}"
+        )
+
     gru_meta = gru_predictor.fit(
         train_sequences=seq_train,
         train_masks=msk_train,
@@ -255,24 +352,34 @@ def run_training_pipeline(
         val_masks=msk_val,
         y_val=y_val,
         schema=schema,
-        config=GRUTrainingConfig(epochs=gru_epochs),
+        config=GRUTrainingConfig(
+            epochs=gru_epochs,
+            max_normal_train_sequences=eff_gru_cap,
+        ),
         dataset_info=dataset_info,
+        batch_callback=_on_gru_batch,
+        epoch_callback=_on_gru_epoch,
     )
     gru_predictor.save_artifacts(artifact_dir / "dl")
+    prog.info(
+        f"GRU done | raw_thr={gru_meta['raw_error_threshold']:.6f} | mode={gru_meta['normalization_mode']} "
+        f"| val_normal_median={gru_meta['val_normal_error_stats']['median']:.6f}"
+    )
 
-    # 3. Rule Engine baseline scores on val & test
+    # 3. Rule Engine baseline scores on val & test + Risk Fusion grid search on validation
+    prog.stage(5, 7, "Scoring Rule Engine & tuning Risk Fusion weights on validation split")
     rule_engine = RuleEngine()
     val_rule_scores = rule_engine.score_batch(
         tabular_df=X_val,
-        amounts=cleaned_df.loc[val_mask, "amount"].to_numpy(),
-        transaction_types=cleaned_df.loc[val_mask, "transaction_type"].to_numpy(),
-        history_counts=full_batch.history_counts[val_mask],
+        amounts=val_amounts,
+        transaction_types=val_tx_types,
+        history_counts=hist_val,
     )
     test_rule_scores = rule_engine.score_batch(
         tabular_df=X_test,
-        amounts=cleaned_df.loc[test_mask, "amount"].to_numpy(),
-        transaction_types=cleaned_df.loc[test_mask, "transaction_type"].to_numpy(),
-        history_counts=full_batch.history_counts[test_mask],
+        amounts=test_amounts,
+        transaction_types=test_tx_types,
+        history_counts=hist_test,
     )
     rule_val_thr, _ = select_threshold_on_validation(y_val, val_rule_scores)
 
@@ -287,10 +394,21 @@ def run_training_pipeline(
         val_rule_scores=val_rule_scores,
     )
     risk_engine.save_config(artifact_dir)
+    prog.info(
+        f"Selected weights: w_fraud={risk_engine.config.w_fraud}, w_anomaly={risk_engine.config.w_anomaly}, "
+        f"w_rules={risk_engine.config.w_rules} | UNUSUAL>={risk_engine.config.unusual_threshold:.4f}, "
+        f"HIGH_RISK>={risk_engine.config.high_risk_threshold:.4f}"
+    )
 
     # 5. Final unbiased comparison on temporal test set
+    prog.stage(6, 7, f"Evaluating all 4 detectors on holdout test split ({len(y_test):,} rows)")
     test_xgb_scores = xgb_predictor.predict(X_test)
-    test_gru_scores = gru_predictor.predict(seq_test, msk_test)
+    gru_test_bar = prog.make_bar_updater("GRU Test", total=len(seq_test), unit="seqs")
+    test_gru_scores = gru_predictor.predict(
+        seq_test,
+        msk_test,
+        progress_callback=lambda done, _total: gru_test_bar(done),
+    )
     test_hybrid_scores = risk_engine.score_batch(
         test_xgb_scores, test_gru_scores, test_rule_scores
     )
@@ -305,11 +423,12 @@ def run_training_pipeline(
         },
     )
 
+    prog.stage(7, 7, "Writing training summary & evaluation report")
     elapsed = time.perf_counter() - start
     summary_payload = {
         "dataset_label": dataset_label,
         "integrity": integrity.to_dict(),
-        "split": split.metadata(),
+        "split": split_meta,
         "risk_config": risk_engine.config.to_dict(),
         "test_comparison": comparison_df.to_dict(orient="records"),
         "elapsed_seconds": round(elapsed, 2),
@@ -324,7 +443,7 @@ def run_training_pipeline(
         md = _format_markdown_evaluation_report(
             dataset_label=dataset_label,
             integrity_dict=integrity.to_dict(),
-            split_meta=split.metadata(),
+            split_meta=split_meta,
             comparison_df=comparison_df,
             risk_config_dict=risk_engine.config.to_dict(),
             xgb_meta=xgb_meta,
@@ -334,6 +453,10 @@ def run_training_pipeline(
         )
         report_path.write_text(md, encoding="utf-8")
 
+    prog.info(f"Artifacts saved to: {artifact_dir}")
+    if report_path is not None:
+        prog.info(f"Evaluation report saved to: {report_path}")
+    prog.info(f"All 7 stages completed in {format_duration(elapsed)}!")
     return summary_payload
 
 
@@ -355,7 +478,14 @@ def main() -> None:
     parser.add_argument("--dataset-label", type=str, default="paysim")
     parser.add_argument("--nrows", type=int, default=None)
     parser.add_argument("--gru-epochs", type=int, default=12)
-    parser.add_argument("--xgb-estimators", type=int, default=120)
+    parser.add_argument("--xgb-estimators", type=int, default=300)
+    parser.add_argument(
+        "--gru-max-train-seqs",
+        type=int,
+        default=1_000_000,
+        help="Max normal training sequences for GRU (0 = unlimited; default 1,000,000 keeps RAM < 6 GB).",
+    )
+    parser.add_argument("--quiet", action="store_true", help="Disable live progress output.")
     args = parser.parse_args()
 
     result = run_training_pipeline(
@@ -366,6 +496,8 @@ def main() -> None:
         nrows=args.nrows,
         gru_epochs=args.gru_epochs,
         xgb_estimators=args.xgb_estimators,
+        gru_max_train_seqs=args.gru_max_train_seqs if args.gru_max_train_seqs > 0 else None,
+        show_progress=not args.quiet,
     )
     print(json.dumps(result["test_comparison"], indent=2))
 

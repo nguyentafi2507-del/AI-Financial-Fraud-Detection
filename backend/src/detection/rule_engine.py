@@ -29,7 +29,10 @@ class RuleConfig:
     txn_count_1h_high: int = 3
     short_interval_max_steps: int = 1
     short_interval_min_1h_count: int = 2
-    large_transfer_amount_threshold: float = 100_000.0
+    large_transfer_amount_threshold: float = 500_000.0
+    balance_depletion_min_amount: float = 10_000.0
+    recipient_unique_senders_24h_threshold: int = 3
+    recipient_txn_count_24h_threshold: int = 5
     min_history_for_baseline_rules: int = 3
 
 
@@ -313,6 +316,84 @@ class RuleEngine:
                 )
             )
 
+        # Rule 7: Outbound balance depletion (pre-transaction balance emptied)
+        has_bal = float(f.get("has_balance_info", 0.0)) > 0.5
+        is_emptying = float(f.get("is_emptying_account", 0.0)) > 0.5
+        if (
+            has_bal
+            and tx_type in {"TRANSFER", "CASH_OUT"}
+            and is_emptying
+            and float(target.amount) >= cfg.balance_depletion_min_amount
+        ):
+            signals.append(
+                RuleSignal(
+                    rule_id="ACCOUNT_BALANCE_DEPLETION",
+                    triggered=True,
+                    severity=RuleSeverity.HIGH,
+                    observed_value=round(float(target.amount), 2),
+                    baseline_value=round(float(target.old_balance_org or 0.0), 2),
+                    message_key="rule.account_balance_depletion.triggered",
+                    description=(
+                        f"{tx_type} amount ({target.amount:,.2f}) attempts to drain nearly the entire "
+                        f"pre-transaction account balance ({float(target.old_balance_org or 0.0):,.2f})."
+                    ),
+                    score_contribution=0.35,
+                )
+            )
+        else:
+            signals.append(
+                RuleSignal(
+                    rule_id="ACCOUNT_BALANCE_DEPLETION",
+                    triggered=False,
+                    severity=RuleSeverity.LOW,
+                    observed_value=round(float(f.get("amount_to_balance_ratio", 0.0)), 4) if has_bal else None,
+                    baseline_value=0.99,
+                    message_key="rule.account_balance_depletion.ok",
+                    description="Transaction does not drain the full pre-transaction balance or balance info unavailable.",
+                    score_contribution=0.0,
+                )
+            )
+
+        # Rule 8: Recipient high inbound velocity / fan-in (past-only mule detection)
+        dest_cnt_24h = int(f.get("dest_txn_count_24h", 0.0))
+        dest_senders_24h = int(f.get("dest_unique_senders_24h", 0.0))
+        dest_is_merchant = float(f.get("dest_is_merchant", 0.0)) > 0.5
+        if (
+            not dest_is_merchant
+            and (
+                dest_senders_24h >= cfg.recipient_unique_senders_24h_threshold
+                or dest_cnt_24h >= cfg.recipient_txn_count_24h_threshold
+            )
+        ):
+            signals.append(
+                RuleSignal(
+                    rule_id="RECIPIENT_HIGH_INBOUND_VELOCITY",
+                    triggered=True,
+                    severity=RuleSeverity.MEDIUM,
+                    observed_value=f"{dest_cnt_24h} txns / {dest_senders_24h} senders (24h)",
+                    baseline_value=f"{cfg.recipient_txn_count_24h_threshold} txns / {cfg.recipient_unique_senders_24h_threshold} senders",
+                    message_key="rule.recipient_high_inbound_velocity.triggered",
+                    description=(
+                        f"Non-merchant recipient received {dest_cnt_24h} prior transactions from "
+                        f"{dest_senders_24h} distinct sender(s) in the last 24 hours."
+                    ),
+                    score_contribution=0.25,
+                )
+            )
+        else:
+            signals.append(
+                RuleSignal(
+                    rule_id="RECIPIENT_HIGH_INBOUND_VELOCITY",
+                    triggered=False,
+                    severity=RuleSeverity.LOW,
+                    observed_value=dest_cnt_24h,
+                    baseline_value=cfg.recipient_txn_count_24h_threshold,
+                    message_key="rule.recipient_high_inbound_velocity.ok",
+                    description="Recipient inbound transaction velocity is within normal range.",
+                    score_contribution=0.0,
+                )
+            )
+
         # Informational cold-start signal (does not artificially inflate risk score)
         if profile.insufficient_history:
             signals.append(
@@ -394,5 +475,27 @@ class RuleEngine:
         # Rule 6
         r6 = outbound & (amts >= cfg.large_transfer_amount_threshold)
         scores += np.where(r6, 0.25, 0.0)
+
+        # Rule 7: Account balance depletion
+        if "has_balance_info" in tabular_df.columns and "is_emptying_account" in tabular_df.columns:
+            has_bal = tabular_df["has_balance_info"].to_numpy() > 0.5
+            is_emp = tabular_df["is_emptying_account"].to_numpy() > 0.5
+            r7 = has_bal & outbound & is_emp & (amts >= cfg.balance_depletion_min_amount)
+            scores += np.where(r7, 0.35, 0.0)
+
+        # Rule 8: Recipient high inbound velocity / fan-in
+        if (
+            "dest_txn_count_24h" in tabular_df.columns
+            and "dest_unique_senders_24h" in tabular_df.columns
+            and "dest_is_merchant" in tabular_df.columns
+        ):
+            dest_not_merchant = tabular_df["dest_is_merchant"].to_numpy() <= 0.5
+            dest_cnt = tabular_df["dest_txn_count_24h"].to_numpy()
+            dest_senders = tabular_df["dest_unique_senders_24h"].to_numpy()
+            r8 = dest_not_merchant & (
+                (dest_senders >= cfg.recipient_unique_senders_24h_threshold)
+                | (dest_cnt >= cfg.recipient_txn_count_24h_threshold)
+            )
+            scores += np.where(r8, 0.25, 0.0)
 
         return np.clip(scores, 0.0, 1.0).astype(np.float32)

@@ -62,6 +62,7 @@ export function EvaluateScreen({
   const [txType, setTxType] = useState<TransactionType>('TRANSFER')
   const [recipientId, setRecipientId] = useState<string>(defaultKnownRecipient)
   const [amountStr, setAmountStr] = useState<string>(String(medianAmt))
+  const [oldBalanceStr, setOldBalanceStr] = useState<string>('')
   const [step, setStep] = useState<number>(nextStep)
   const [submitting, setSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -76,18 +77,21 @@ export function EvaluateScreen({
       setTxType('PAYMENT')
       setRecipientId(defaultKnownRecipient)
       setAmountStr(String(medianAmt))
+      setOldBalanceStr(String(medianAmt * 10))
       setStep((profile?.last_observed_step ?? 100) + 2)
     } else if (kind === 'suspicious') {
       setTxType('TRANSFER')
       setRecipientId(`C_LA_${Math.floor(10000 + Math.random() * 89999)}`)
-      const spike = Math.max(Math.round((profile?.max_amount || 5000) * 6), 250000)
+      const spike = Math.max(Math.round((profile?.max_amount || 5000) * 6), 550000)
       setAmountStr(String(spike))
+      setOldBalanceStr(String(spike))
       setStep((profile?.last_observed_step ?? 100) + 1)
     } else {
       setTxType('CASH_OUT')
       setRecipientId(`C_RUT_${Math.floor(10000 + Math.random() * 89999)}`)
-      const burst = Math.max(Math.round((profile?.max_amount || 5000) * 4), 180000)
+      const burst = Math.max(Math.round((profile?.max_amount || 5000) * 4), 250000)
       setAmountStr(String(burst))
+      setOldBalanceStr(String(burst))
       setStep(profile?.last_observed_step ?? 100)
     }
   }
@@ -116,6 +120,16 @@ export function EvaluateScreen({
       setErrorMsg('Số tiền phải là số không âm hợp lệ.')
       return
     }
+    const trimmedBal = oldBalanceStr.trim()
+    let parsedBalance: number | undefined = undefined
+    if (trimmedBal !== '') {
+      const b = Number(trimmedBal)
+      if (!Number.isFinite(b) || b < 0) {
+        setErrorMsg('Số dư trước giao dịch phải là số không âm hợp lệ.')
+        return
+      }
+      parsedBalance = b
+    }
     if (!recipientId.trim()) {
       setErrorMsg('Vui lòng nhập mã người nhận.')
       return
@@ -130,6 +144,7 @@ export function EvaluateScreen({
         step: Math.max(0, Math.floor(step)),
         transaction_type: txType,
         amount: parsedAmount,
+        ...(parsedBalance !== undefined ? { old_balance_org: parsedBalance } : {}),
       })
       setResult(res)
       onEvaluationSuccess(res)
@@ -245,6 +260,32 @@ export function EvaluateScreen({
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Số dư trước giao dịch (tùy chọn, dữ liệu trước giao dịch) */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label htmlFor="eval-old-balance" className="text-xs font-bold text-slate-600">
+              Số dư trước giao dịch (tùy chọn)
+            </label>
+            <button
+              type="button"
+              onClick={() => setOldBalanceStr(amountStr)}
+              className="text-[11px] font-semibold text-teal-700 hover:underline"
+            >
+              Bằng số tiền (rút cạn)
+            </button>
+          </div>
+          <input
+            id="eval-old-balance"
+            type="number"
+            min="0"
+            step="any"
+            value={oldBalanceStr}
+            onChange={(e) => setOldBalanceStr(e.target.value)}
+            placeholder="Để trống nếu không cung cấp số dư"
+            className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm font-semibold text-slate-900 tabular-nums outline-none focus:border-teal-500 focus:bg-white transition placeholder:font-normal placeholder:text-slate-400"
+          />
         </div>
 
         {/* Mã người nhận + chip chọn nhanh */}

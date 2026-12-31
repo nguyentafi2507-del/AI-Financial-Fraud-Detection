@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Luồng Hoạt Động Chi Tiết — AI Financial Fraud Detection System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --ink-subtle: #64748b;
+      --border: #e2e8f0;
+      --teal: #0d9488;
+      --teal-dark: #0f766e;
+      --teal-soft: #f0fdfa;
+      --sky: #0284c7;
+      --violet: #7c3aed;
+      --amber: #d97706;
+      --rose: #e11d48;
+      --emerald: #059669;
+      --radius-lg: 22px;
+      --radius-md: 14px;
+      --shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+
+    code, pre, .mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    /* Sticky Nav */
+    .topnav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .topnav-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.98rem;
+      text-decoration: none;
+    }
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #14b8a6, #0284c7);
+      display: grid;
+      place-items: center;
+      font-size: 1rem;
+    }
+    .nav-links {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      transition: all 0.18s;
+    }
+    .nav-links a:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    /* Hero */
+    .hero {
+      background: radial-gradient(circle at 85% 15%, rgba(20, 184, 166, 0.25), transparent 45%),
+                  radial-gradient(circle at 10% 90%, rgba(2, 132, 199, 0.2), transparent 45%),
+                  linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0f3d47 100%);
+      color: #fff;
+      padding: 52px 20px 58px;
+    }
+    .hero-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+    }
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(20, 184, 166, 0.16);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      color: #99f6e4;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 999px;
+    }
+    .hero h1 {
+      margin: 16px 0 12px;
+      font-size: clamp(1.75rem, 3.2vw, 2.55rem);
+      line-height: 1.2;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      max-width: 780px;
+      color: #cbd5e1;
+      font-size: 0.98rem;
+      margin: 0 0 24px;
+    }
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+    }
+    .kpi-card {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+    .kpi-label {
+      font-size: 0.74rem;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .kpi-value {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #fff;
+      margin-top: 4px;
+    }
+    .kpi-sub {
+      font-size: 0.72rem;
+      color: #5eead4;
+      margin-top: 2px;
+    }
+
+    /* Main Layout */
+    main {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 32px 20px 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      box-shadow: var(--shadow);
+      scroll-margin-top: 76px;
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .sec-num {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--teal-dark);
+      background: var(--teal-soft);
+      border: 1px solid #99f6e4;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .sec-head h2 {
+      margin: 0;
+      font-size: 1.42rem;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+    }
+    .sec-desc {
+      margin: 6px 0 0;
+      color: var(--ink-muted);
+      font-size: 0.92rem;
+    }
+
+    /* Architecture SVG Box */
+    .diagram-wrap {
+      background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      overflow-x: auto;
+    }
+    .diagram-wrap svg {
+      width: 100%;
+      min-width: 820px;
+      height: auto;
+      display: block;
+    }
+    .arch-node {
+      transition: transform 0.2s, filter 0.2s;
+      cursor: default;
+    }
+    .arch-node:hover {
+      filter: drop-shadow(0 6px 12px rgba(15, 23, 42, 0.14));
+    }
+
+    /* Interactive Step Flow */
+    .flow-grid {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .flow-grid { grid-template-columns: 1fr; }
+    }
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .step-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: all 0.16s;
+      font-family: inherit;
+    }
+    .step-btn:hover {
+      border-color: #99f6e4;
+      background: #f0fdfa;
+    }
+    .step-btn.active {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #fff;
+      box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.45);
+    }
+    .step-idx {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: #e2e8f0;
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 0.78rem;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .step-btn.active .step-idx {
+      background: #14b8a6;
+      color: #0f172a;
+    }
+    .step-title {
+      font-weight: 700;
+      font-size: 0.85rem;
+      line-height: 1.3;
+    }
+    .step-sub {
+      font-size: 0.72rem;
+      color: var(--ink-subtle);
+      margin-top: 2px;
+    }
+    .step-btn.active .step-sub { color: #94a3b8; }
+
+    .step-detail {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+    }
+    .detail-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0369a1;
+      margin-bottom: 10px;
+    }
+    .step-detail h3 {
+      margin: 0 0 10px;
+      font-size: 1.15rem;
+    }
+    .step-detail ul {
+      margin: 10px 0 14px;
+      padding-left: 20px;
+      color: var(--ink-muted);
+      font-size: 0.9rem;
+    }
+    .step-detail li { margin-bottom: 6px; }
+    .file-pill {
+      display: inline-block;
+      font-size: 0.76rem;
+      background: #0f172a;
+      color: #5eead4;
+      padding: 4px 10px;
+      border-radius: 8px;
+      margin: 3px 4px 3px 0;
+    }
+    .code-snippet {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 0.78rem;
+      overflow-x: auto;
+      line-height: 1.55;
+      margin-top: 12px;
+    }
+
+    /* Training Pipeline Grid */
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+    }
+    .pipe-card {
+      position: relative;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .pipe-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .pipe-step {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #fff;
+      background: var(--teal);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+    .pipe-card h4 {
+      margin: 0 0 6px;
+      font-size: 0.94rem;
+      font-weight: 800;
+    }
+    .pipe-card p {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+    }
+    .pipe-file {
+      margin-top: 10px;
+      font-size: 0.73rem;
+      color: var(--sky);
+      font-weight: 600;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s;
+    }
+    .tab-btn.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fff;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+    }
+    th {
+      text-align: left;
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 700;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .b-green { background: #dcfce7; color: #166534; }
+    .b-amber { background: #fef3c7; color: #92400e; }
+    .b-red { background: #ffe4e6; color: #9f1239; }
+    .b-blue { background: #e0f2fe; color: #075985; }
+    .b-slate { background: #e2e8f0; color: #334155; }
+
+    /* Interactive Risk Simulator */
+    .sim-box {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+      background: linear-gradient(135deg, #f8fafc 0%, #f0fdfa 100%);
+      border: 1px solid #ccfbf1;
+      border-radius: 18px;
+      padding: 20px;
+    }
+    @media (max-width: 800px) {
+      .sim-box { grid-template-columns: 1fr; }
+    }
+    .slider-row { margin-bottom: 14px; }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--teal);
+      cursor: pointer;
+    }
+    .sim-result {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+    .sim-score {
+      font-size: 2.5rem;
+      font-weight: 800;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+    .sim-level {
+      margin-top: 8px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      padding: 5px 14px;
+      border-radius: 999px;
+    }
+    .sim-presets {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .sim-presets button {
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .sim-presets button:hover {
+      border-color: var(--teal);
+      color: var(--teal-dark);
+    }
+
+    /* Callouts & Columns */
+    .callout {
+      border-left: 4px solid var(--teal);
+      background: var(--teal-soft);
+      padding: 14px 16px;
+      border-radius: 0 12px 12px 0;
+      font-size: 0.86rem;
+      color: #134e4a;
+      margin-top: 14px;
+    }
+    .callout.warn {
+      border-left-color: var(--amber);
+      background: #fffbeb;
+      color: #78350f;
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .tree-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 18px 20px;
+      border-radius: 16px;
+      font-size: 0.79rem;
+      line-height: 1.6;
+      overflow-x: auto;
+    }
+    .tree-box .hl { color: #5eead4; font-weight: 600; }
+    .tree-box .cm { color: #94a3b8; }
+
+    footer {
+      text-align: center;
+      padding: 28px 20px 44px;
+      color: var(--ink-subtle);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navigation -->
+  <nav class="topnav">
+    <div class="topnav-inner">
+      <a href="#top" class="brand">
+        <span class="brand-badge">🛡️</span>
+        <span>FraudShield AI · Workflow Guide</span>
+      </a>
+      <div class="nav-links">
+        <a href="#architecture">1. Kiến trúc</a>
+        <a href="#user-flow">2. Luồng Người dùng</a>
+        <a href="#training-flow">3. Luồng Huấn luyện</a>
+        <a href="#features-leakage">4. Đặc trưng & Leakage</a>
+        <a href="#hybrid-engine">5. Hybrid & Ngưỡng</a>
+        <a href="#structure-docker">6. Thư mục & Docker</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <header id="top" class="hero">
+    <div class="hero-inner">
+      <span class="hero-kicker">Tài liệu trực quan · Phiên bản v0.3 (`backend/` + `frontend/`)</span>
+      <h1>Luồng Hoạt Động Chi Tiết<br/>AI Financial Fraud Detection &amp; Behavioral Anomaly Analysis</h1>
+      <p>
+        Hệ thống hỗ trợ ra quyết định phát hiện gian lận tài chính kết hợp <strong>XGBoost</strong> (phân loại có giám sát),
+        <strong>GRU Sequence Autoencoder</strong> (phát hiện bất thường theo chuỗi) và <strong>Rule Engine</strong> (7 luật nghiệp vụ),
+        tách biệt rõ hai luồng <em>Runtime Inference</em> và <em>Offline Training</em>, tuyệt đối chống Data Leakage.
+      </p>
+      <div class="kpi-strip">
+        <div class="kpi-card">
+          <div class="kpi-label">Kiến trúc</div>
+          <div class="kpi-value">Modular Monolith</div>
+          <div class="kpi-sub">backend/ (Python) + frontend/ (React)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Đặc trưng hành vi</div>
+          <div class="kpi-value">23 Tabular · 8×9 Seq</div>
+          <div class="kpi-sub">Past-only · Schema v1.0.0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Độ trễ API thực đo</div>
+          <div class="kpi-value">18.73 ms</div>
+          <div class="kpi-sub">p95 = 20.31 ms (30 req CPU)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Kiểm thử tự động</div>
+          <div class="kpi-value">25 / 25 PASSED</div>
+          <div class="kpi-sub">Unit + API Integration + E2E</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- 1. ARCHITECTURE -->
+    <section id="architecture" class="card">
+      <div class="sec-head">
+        <div>
+          <span class="sec-num">Phần 01</span>
+          <h2>Sơ đồ kiến trúc tổng thể hệ thống</h2>
+          <p class="sec-desc">Toàn bộ hệ thống vận hành theo 2 luồng độc lập nối với nhau qua thư mục <code>artifacts/</code> và cơ sở dữ liệu PostgreSQL.</p>
+        </div>
+      </div>
+
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 1040 410" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sơ đồ kiến trúc hệ thống FraudShield AI">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+            </marker>
+            <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488" />
+            </marker>
+          </defs>
+
+          <!-- Background lanes -->
+          <rect x="12" y="14" width="215" height="380" rx="16" fill="#eff6ff" stroke="#bfdbfe" />
+          <text x="28" y="38" font-size="12" font-weight="800" fill="#1d4ed8">FRONTEND (PORT 3000)</text>
+
+          <rect x="248" y="14" width="545" height="380" rx="16" fill="#f0fdfa" stroke="#99f6e4" />
+          <text x="266" y="38" font-size="12" font-weight="800" fill="#0f766e">BACKEND API + AI CORE (PORT 8000)</text>
+
+          <rect x="814" y="14" width="214" height="380" rx="16" fill="#f8fafc" stroke="#cbd5e1" />
+          <text x="830" y="38" font-size="12" font-weight="800" fill="#334155">STORAGE &amp; OFFLINE</text>
+
+          <!-- Frontend nodes -->
+          <g class="arch-node">
+            <rect x="28" y="60" width="183" height="72" rx="12" fill="#0f172a" />
+            <text x="119" y="88" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">Mobile-First Web App</text>
+            <text x="119" y="108" text-anchor="middle" font-size="10.5" fill="#5eead4">React 19 + TS + Tailwind</text>
+          </g>
+
+          <g class="arch-node">
+            <rect x="28" y="158" width="183" height="106" rx="12" fill="#fff" stroke="#93c5fd" stroke-width="1.5" />
+            <text x="119" y="182" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">4 Màn hình + 6 Đồ thị</text>
+            <text x="119" y="201" text-anchor="middle" font-size="10.5" fill="#475569">• Tổng quan (Timeline, Donut)</text>
+            <text x="119" y="218" text-anchor="middle" font-size="10.5" fill="#475569">• Kiểm tra GD (Gauge + Radar)</text>
+            <text x="119" y="235" text-anchor="middle" font-size="10.5" fill="#475569">• Đồ thị hành vi · Cảnh báo</text>
+          </g>
+
+          <g class="arch-node">
+            <rect x="28" y="292" width="183" height="78" rx="12" fill="#fff" stroke="#cbd5e1" stroke-width="1.5" />
+            <text x="119" y="319" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">Nginx Reverse Proxy</text>
+            <text x="119" y="338" text-anchor="middle" font-size="10.5" fill="#64748b">/api/* &amp; /health → api:8000</text>
+            <text x="119" y="354" text-anchor="middle" font-size="10" fill="#0d9488">Không chứa logic ML</text>
+          </g>
+
+          <!-- Backend nodes -->
+          <g class="arch-node">
+            <rect x="266" y="60" width="215" height="66" rx="12" fill="#fff" stroke="#0d9488" stroke-width="1.8" />
+            <text x="373" y="86" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">FastAPI + Pydantic v2</text>
+            <text x="373" y="105" text-anchor="middle" font-size="10.5" fill="#475569">6 Endpoints · extra="forbid" · CORS</text>
+          </g>
+
+          <g class="arch-node">
+            <rect x="266" y="148" width="215" height="72" rx="12" fill="#fff" stroke="#0284c7" stroke-width="1.8" />
+            <text x="373" y="173" text-anchor="middle" font-size="12" font-weight="800" fill="#0f172a">BehavioralFeatureExtractor</text>
+            <text x="373" y="191" text-anchor="middle" font-size="10.5" fill="#0369a1">AccountRollingState (Past-only)</text>
+            <text x="373" y="207" text-anchor="middle" font-size="10" fill="#64748b">23 Tabular + 8×9 Sequence + Mask</text>
+          </g>
+
+          <!-- 3 parallel detectors -->
+          <g class="arch-node">
+            <rect x="520" y="60" width="254" height="58" rx="12" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1.5" />
+            <text x="647" y="84" text-anchor="middle" font-size="12" font-weight="800" fill="#0c4a6e">XGBoost Classifier</text>
+            <text x="647" y="102" text-anchor="middle" font-size="10.5" fill="#0369a1">23 features → fraud_score [0,1]</text>
+          </g>
+
+          <g class="arch-node">
+            <rect x="520" y="132" width="254" height="58" rx="12" fill="#ede9fe" stroke="#a78bfa" stroke-width="1.5" />
+            <text x="647" y="156" text-anchor="middle" font-size="12" font-weight="800" fill="#4c1d95">GRU Autoencoder (PyTorch)</text>
+            <text x="647" y="174" text-anchor="middle" font-size="10.5" fill="#6d28d9">8×9 seq → anomaly_score [0,1]</text>
+          </g>
+
+          <g class="arch-node">
+            <rect x="520" y="204" width="254" height="58" rx="12" fill="#fef3c7" stroke="#fbbf24" stroke-width="1.5" />
+            <text x="647" y="228" text-anchor="middle" font-size="12" font-weight="800" fill="#78350f">Rule Engine (7 Luật)</text>
+            <text x="647" y="246" text-anchor="middle" font-size="10.5" fill="#b45309">rule_score [0,1] + tín hiệu giải thích</text>
+          </g>
+
+          <!-- Risk + Recommendation -->
+          <g class="arch-node">
+            <rect x="266" y="292" width="235" height="78" rx="12" fill="#0f172a" />
+            <text x="383" y="318" text-anchor="middle" font-size="12.5" font-weight="800" fill="#fff">RiskAssessmentEngine</text>
+            <text x="383" y="337" text-anchor="middle" font-size="10.5" fill="#5eead4">0.50·XGB + 0.20·GRU + 0.30·Rule</text>
+            <text x="383" y="355" text-anchor="middle" font-size="10" fill="#cbd5e1">NORMAL · UNUSUAL · HIGH_RISK</text>
+          </g>
+
+          <g class="arch-node">
+            <rect x="520" y="292" width="254" height="78" rx="12" fill="#fff" stroke="#0d9488" stroke-width="1.5" />
+            <text x="647" y="318" text-anchor="middle" font-size="12" font-weight="800" fill="#0f172a">RecommendationEngine</text>
+            <text x="647" y="337" text-anchor="middle" font-size="10.5" fill="#475569">Lý do · Khuyến nghị Human-in-the-Loop</text>
+            <text x="647" y="355" text-anchor="middle" font-size="10" fill="#e11d48">Không tự khóa TK · Không kết luận gian lận</text>
+          </g>
+
+          <!-- Storage & Offline -->
+          <g class="arch-node">
+            <rect x="830" y="60" width="182" height="90" rx="12" fill="#fff" stroke="#64748b" stroke-width="1.5" />
+            <text x="921" y="88" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">PostgreSQL 16</text>
+            <text x="921" y="106" text-anchor="middle" font-size="10" fill="#475569">accounts · transactions</text>
+            <text x="921" y="121" text-anchor="middle" font-size="10" fill="#475569">account_profiles</text>
+            <text x="921" y="136" text-anchor="middle" font-size="10" fill="#475569">risk_assessments · reasons</text>
+          </g>
+
+          <g class="arch-node">
+            <rect x="830" y="175" width="182" height="86" rx="12" fill="#fff" stroke="#0d9488" stroke-width="1.5" />
+            <text x="921" y="201" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">artifacts/</text>
+            <text x="921" y="219" text-anchor="middle" font-size="10" fill="#475569">ml/xgb_model.joblib</text>
+            <text x="921" y="234" text-anchor="middle" font-size="10" fill="#475569">dl/gru_weights.pt + scaler</text>
+            <text x="921" y="249" text-anchor="middle" font-size="10" fill="#0d9488">feature_schema + risk_config</text>
+          </g>
+
+          <g class="arch-node">
+            <rect x="830" y="286" width="182" height="84" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="4 3" stroke-width="1.5" />
+            <text x="921" y="313" text-anchor="middle" font-size="12" font-weight="800" fill="#334155">Offline Training CLI</text>
+            <text x="921" y="331" text-anchor="middle" font-size="10" fill="#475569">scripts/train_baseline.py</text>
+            <text x="921" y="347" text-anchor="middle" font-size="10" fill="#64748b">data/raw/paysim.csv</text>
+          </g>
+
+          <!-- Arrows -->
+          <line x1="119" y1="132" x2="119" y2="156" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)" />
+          <line x1="119" y1="264" x2="119" y2="290" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)" />
+          <path d="M 211 330 L 236 330 L 236 93 L 264 93" fill="none" stroke="#0d9488" stroke-width="2" marker-end="url(#arrowTeal)" />
+          <line x1="373" y1="126" x2="373" y2="146" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)" />
+
+          <!-- FE to 3 detectors -->
+          <path d="M 481 184 L 502 184 L 502 89 L 518 89" fill="none" stroke="#0284c7" stroke-width="1.6" marker-end="url(#arrow)" />
+          <line x1="481" y1="184" x2="518" y2="161" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arrow)" />
+          <path d="M 481 184 L 502 184 L 502 233 L 518 233" fill="none" stroke="#d97706" stroke-width="1.6" marker-end="url(#arrow)" />
+
+          <!-- 3 detectors to Risk -->
+          <path d="M 647 262 L 647 278 L 383 278 L 383 290" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)" />
+          <line x1="501" y1="331" x2="518" y2="331" stroke="#0d9488" stroke-width="1.8" marker-end="url(#arrowTeal)" />
+
+          <!-- Artifacts & DB connections -->
+          <line x1="921" y1="286" x2="921" y2="263" stroke="#0d9488" stroke-width="1.8" marker-end="url(#arrowTeal)" />
+          <line x1="830" y1="210" x2="776" y2="165" stroke="#0d9488" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrowTeal)" />
+          <path d="M 774 331 L 802 331 L 802 105 L 828 105" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)" />
+        </svg>
+      </div>
+    </section>
+
+    <!-- 2. USER RUNTIME FLOW -->
+    <section id="user-flow" class="card">
+      <div class="sec-head">
+        <div>
+          <span class="sec-num">Phần 02 · Runtime Flow</span>
+          <h2>Luồng hoạt động của người dùng (8 bước chi tiết)</h2>
+          <p class="sec-desc">Nhấn vào từng bước bên trái để xem chi tiết dữ liệu vào/ra, file mã nguồn xử lý và cơ chế bảo vệ tương ứng.</p>
+        </div>
+      </div>
+
+      <div class="flow-grid">
+        <div class="step-list" id="userStepList"></div>
+        <div class="step-detail" id="userStepDetail"></div>
+      </div>
+    </section>
+
+    <!-- 3. OFFLINE TRAINING FLOW -->
+    <section id="training-flow" class="card">
+      <div class="sec-head">
+        <div>
+          <span class="sec-num">Phần 03 · Offline ML/DL Pipeline</span>
+          <h2>Luồng quá trình huấn luyện &amp; đánh giá (7 giai đoạn)</h2>
+          <p class="sec-desc">Chạy hoàn toàn tách biệt khỏi FastAPI thông qua <code>scripts/train_baseline.py</code> (hỗ trợ cả <code>data/raw/paysim.csv</code> thật lẫn tập smoke).</p>
+        </div>
+      </div>
+
+      <div class="pipeline-grid">
+        <div class="pipe-card">
+          <div class="pipe-head"><span class="pipe-step">Bước 1</span><span class="badge b-blue">Ingest</span></div>
+          <h4>Nạp &amp; Kiểm định CSV</h4>
+          <p>Kiểm tra đủ 11 cột PaySim, nulls, <code>amount &gt;= 0</code>, <code>type</code> hợp lệ và tính <strong>SHA-256 checksum</strong> vào <code>DatasetIntegrityReport</code>.</p>
+          <div class="pipe-file mono">backend/src/data/loader.py</div>
+        </div>
+
+        <div class="pipe-card">
+          <div class="pipe-head"><span class="pipe-step">Bước 2</span><span class="badge b-red">Anti-Leakage</span></div>
+          <h4>Làm sạch &amp; Xóa cột Leakage</h4>
+          <p>Chuẩn hóa tên cột, <strong>xóa cứng</strong> <code>newbalanceOrig</code>, <code>newbalanceDest</code>, <code>isFlaggedFraud</code> và loại <code>oldbalance*</code>; sắp xếp ổn định theo <code>(step, event_order)</code>.</p>
+          <div class="pipe-file mono">backend/src/data/preprocessing.py</div>
+        </div>
+
+        <div class="pipe-card">
+          <div class="pipe-head"><span class="pipe-step">Bước 3</span><span class="badge b-amber">Temporal Split</span></div>
+          <h4>Chia Train / Val / Test theo thời gian</h4>
+          <p>Cắt 70% / 15% / 15% theo ranh giới <code>step</code> nguyên vẹn: <code>max(train) &lt; min(val) &lt;= max(val) &lt; min(test)</code>, không shuffle ngẫu nhiên.</p>
+          <div class="pipe-file mono">temporal_train_val_test_split()</div>
+        </div>
+
+        <div class="pipe-card">
+          <div class="pipe-head"><span class="pipe-step">Bước 4</span><span class="badge b-green">Parity</span></div>
+          <h4>Trích xuất đặc trưng quá khứ</h4>
+          <p>Duyệt tuần tự từng giao dịch bằng <code>AccountRollingState</code>: tính 23 tabular + chuỗi <code>8×9</code> + <code>mask</code> <strong>trước khi</strong> gọi <code>update()</code> → 0 rò rỉ tương lai.</p>
+          <div class="pipe-file mono">backend/src/behavioral/feature_extractor.py</div>
+        </div>
+
+        <div class="pipe-card">
+          <div class="pipe-head"><span class="pipe-step">Bước 5</span><span class="badge b-blue">Train 2 Models</span></div>
+          <h4>Huấn luyện XGBoost &amp; GRU</h4>
+          <p><strong>XGBoost:</strong> <code>scale_pos_weight</code> tính trên train, chọn ngưỡng tối ưu F1 trên Val.<br/><strong>GRU:</strong> chỉ train trên chuỗi bình thường (<code>is_fraud==0</code>), fit <code>StandardScaler</code> chỉ trên bước thật của train.</p>
+          <div class="pipe-file mono">xgboost_model.py · gru_autoencoder.py</div>
+        </div>
+
+        <div class="pipe-card">
+          <div class="pipe-head"><span class="pipe-step">Bước 6</span><span class="badge b-amber">Validation Tuning</span></div>
+          <h4>Grid Search trọng số Risk Fusion</h4>
+          <p>Thử 5 bộ trọng số <code>(w_fraud, w_anomaly, w_rules)</code> trên tập <strong>Validation</strong> theo PR-AUC &amp; F1 để chốt trọng số và 2 ngưỡng <code>UNUSUAL</code> / <code>HIGH_RISK</code>.</p>
+          <div class="pipe-file mono">RiskAssessmentEngine.tune_on_validation()</div>
+        </div>
+
+        <div class="pipe-card">
+          <div class="pipe-head"><span class="pipe-step">Bước 7</span><span class="badge b-green">Export</span></div>
+          <h4>Đánh giá Test &amp; Xuất Artifacts</h4>
+          <p>So sánh 4 detector (<code>XGB</code>, <code>GRU</code>, <code>Rules</code>, <code>Hybrid</code>) trên cùng Holdout Test; xuất <code>artifacts/ml/</code>, <code>artifacts/dl/</code>, <code>risk_config.json</code> và <code>reports/model_evaluation.md</code>.</p>
+          <div class="pipe-file mono">scripts/train_baseline.py</div>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <strong>Lưu ý trung thực về dữ liệu:</strong> Các file artifact mặc định hiện tại được tạo từ tập synthetic smoke (<code>5,166</code> dòng, <code>3.37%</code> fraud) để kiểm chứng kỹ thuật end-to-end trong 5 giây. Khi chạy trên file <code>data/raw/paysim.csv</code> thật (~6.36M dòng, fraud ~0.13%), chỉ cần gọi:
+        <code class="mono">.\.venv\Scripts\python.exe scripts/train_baseline.py --input data/raw/paysim.csv --dataset-label paysim_v1 --nrows 500000</code>
+      </div>
+    </section>
+
+    <!-- 4. FEATURES & LEAKAGE -->
+    <section id="features-leakage" class="card">
+      <div class="sec-head">
+        <div>
+          <span class="sec-num">Phần 04 · Feature Engineering &amp; Anti-Leakage</span>
+          <h2>Đặc trưng hành vi &amp; Kiểm toán Data Leakage</h2>
+          <p class="sec-desc">Khóa cứng bởi <code>FeatureSchema v1.0.0</code> (<code>backend/src/behavioral/schema.py</code>) lưu kèm mọi model artifact.</p>
+        </div>
+      </div>
+
+      <div class="tabs" id="featureTabs">
+        <button class="tab-btn active" data-tab="tab-xgb">23 Đặc trưng XGBoost</button>
+        <button class="tab-btn" data-tab="tab-gru">Chuỗi 8 × 9 GRU</button>
+        <button class="tab-btn" data-tab="tab-leak">Kiểm toán 11 cột PaySim</button>
+        <button class="tab-btn" data-tab="tab-cold">Xử lý Cold-Start</button>
+      </div>
+
+      <div id="tab-xgb" class="tab-panel active">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Nhóm</th><th>Tên đặc trưng</th><th>Ý nghĩa / Công thức (chỉ dùng lịch sử &lt; T)</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="badge b-blue">Transaction (12)</span></td>
+                <td class="mono">amount_log, hour_of_day, hour_sin, hour_cos</td>
+                <td><code>log1p(amount)</code>, giờ mô phỏng <code>step % 24</code> và mã hóa tuần hoàn sin/cos.</td>
+              </tr>
+              <tr>
+                <td><span class="badge b-blue">Transaction</span></td>
+                <td class="mono">type_CASH_IN, type_CASH_OUT, type_DEBIT, type_PAYMENT, type_TRANSFER</td>
+                <td>One-hot cố định 5 loại giao dịch (tránh lệch cột khi gặp tập dữ liệu thiếu loại).</td>
+              </tr>
+              <tr>
+                <td><span class="badge b-blue">Transaction</span></td>
+                <td class="mono">time_since_last_txn, has_history, is_new_recipient</td>
+                <td>Khoảng cách giờ từ GD trước (<code>-1.0</code> nếu cold-start), cờ có lịch sử, cờ người nhận mới.</td>
+              </tr>
+              <tr>
+                <td><span class="badge b-green">Rolling (11)</span></td>
+                <td class="mono">history_count_log, txn_count_1h, txn_count_24h, total_amount_24h_log</td>
+                <td>Độ dài lịch sử và tần suất/tổng tiền trong cửa sổ trượt <code>&lt;= 1h</code>, <code>&lt;= 24h</code>.</td>
+              </tr>
+              <tr>
+                <td><span class="badge b-green">Rolling 7d</span></td>
+                <td class="mono">avg_amount_7d_log, std_amount_7d_log, max_amount_7d_log</td>
+                <td>Trung bình, độ lệch chuẩn và tối đa số tiền trong cửa sổ trượt 7 ngày (<code>&lt;= 168h</code>).</td>
+              </tr>
+              <tr>
+                <td><span class="badge b-green">Recipient &amp; Deviation</span></td>
+                <td class="mono">unique_recipients_24h, recipient_txn_count, amount_deviation, amount_to_max_ratio</td>
+                <td>Số người nhận 24h, số lần từng gửi người này, độ lệch bền vững theo <code>median &amp; IQR</code> của <code>log1p(amount)</code>, và tỷ số <code>amount / max_prior</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="tab-gru" class="tab-panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Kênh</th><th>Chỉ số</th><th>Tên đặc trưng (mỗi bước trong 8 bước)</th><th>Cách chuẩn hóa &amp; Tính Loss</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="badge b-blue">Liên tục / Nhị phân</span></td>
+                <td class="mono">0..3</td>
+                <td class="mono">amount_log, time_gap_log, txn_count_24h_log, is_new_recipient</td>
+                <td><code>StandardScaler</code> fit chỉ trên bước thật tập Normal Train · trọng số loss <strong>0.70</strong>.</td>
+              </tr>
+              <tr>
+                <td><span class="badge b-amber">Phân loại One-Hot</span></td>
+                <td class="mono">4..8</td>
+                <td class="mono">type_CASH_IN, type_CASH_OUT, type_DEBIT, type_PAYMENT, type_TRANSFER</td>
+                <td>Giữ nguyên <code>[0, 1]</code> không scale · trọng số loss <strong>0.30</strong>.</td>
+              </tr>
+              <tr>
+                <td><span class="badge b-slate">Padding &amp; Mask</span></td>
+                <td class="mono">mask[0..7]</td>
+                <td>Đệm <code>0</code> bên trái nếu tài khoản có &lt; 7 GD cũ; bước cuối cùng (<code>index 7</code>) luôn là GD đang xét (<code>mask = 1</code>).</td>
+                <td>Loss chỉ tính trung bình trên các bước có <code>mask == 1</code>, không bị nhiễu bởi padding.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="tab-leak" class="tab-panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Cột PaySim</th><th>Trạng thái v1.0</th><th>Lý do kiểm toán</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="mono">step, type, amount</td><td><span class="badge b-green">USED</span></td><td>Khả dụng hợp lệ tại thời điểm phát sinh yêu cầu giao dịch.</td></tr>
+              <tr><td class="mono">nameOrig, nameDest</td><td><span class="badge b-blue">KEY / DERIVED</span></td><td>Chỉ dùng để gom lịch sử tài khoản và tính <code>is_new_recipient</code>, không đưa ID thô làm số.</td></tr>
+              <tr><td class="mono">oldbalanceOrg, oldbalanceDest</td><td><span class="badge b-amber">EXCLUDED (Audited)</span></td><td>Loại mặc định v1.0 vì nhiều nghiên cứu chỉ ra tín hiệu giả tạo của simulator và số dư người nhận không khả dụng thực tế.</td></tr>
+              <tr><td class="mono">newbalanceOrig, newbalanceDest</td><td><span class="badge b-red">PROHIBITED</span></td><td><strong>Post-hoc leakage nghiêm trọng:</strong> chỉ tồn tại SAU khi giao dịch hoàn tất.</td></tr>
+              <tr><td class="mono">isFraud, isFlaggedFraud</td><td><span class="badge b-red">TARGET / PROHIBITED</span></td><td>Tuyệt đối không vào feature matrix; API bật <code>extra="forbid"</code> trả HTTP 422 nếu client gửi kèm.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="tab-cold" class="tab-panel">
+        <div class="callout">
+          <strong>Quy tắc xử lý tài khoản Cold-start (<code>history_count &lt; 3</code>, ví dụ <code>C_COLDSTART_0001</code>):</strong>
+          <ul style="margin: 8px 0 0; padding-left: 20px;">
+            <li>Đặt <code>insufficient_history = True</code>, <code>has_history = 0.0</code>, <code>time_since_last_txn = -1.0</code>, <code>amount_deviation = 0.0</code>.</li>
+            <li>Các luật cần nền lịch sử (như <code>AMOUNT_ABOVE_ACCOUNT_BASELINE</code>) không kích hoạt bừa; luật giá trị tuyệt đối (<code>LARGE_OUTBOUND_TRANSFER</code>) vẫn hoạt động bình thường.</li>
+            <li>Rule <code>INSUFFICIENT_HISTORY</code> được gắn cờ thông tin với <strong>trọng số 0.0</strong> (không thổi phồng điểm rủi ro) và tự động bổ sung dòng cảnh báo giới hạn hành vi vào <code>limitations</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. HYBRID ENGINE & INTERACTIVE SIMULATOR -->
+    <section id="hybrid-engine" class="card">
+      <div class="sec-head">
+        <div>
+          <span class="sec-num">Phần 05 · Hybrid Risk Engine</span>
+          <h2>Cơ chế kết hợp XGBoost + GRU + 7 Luật &amp; Bộ mô phỏng ngưỡng</h2>
+          <p class="sec-desc">Kéo 3 thanh trượt dưới đây để xem cách <code>RiskAssessmentEngine</code> hợp nhất điểm theo công thức đang chạy thực tế.</p>
+        </div>
+      </div>
+
+      <div class="sim-box">
+        <div>
+          <div class="slider-row">
+            <div class="slider-head">
+              <span style="color: var(--sky);">XGBoost fraud_score (trọng số 0.50)</span>
+              <span class="mono" id="valXgb">0.15</span>
+            </div>
+            <input type="range" id="slXgb" min="0" max="1" step="0.01" value="0.15" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span style="color: var(--violet);">GRU anomaly_score (trọng số 0.20)</span>
+              <span class="mono" id="valGru">0.20</span>
+            </div>
+            <input type="range" id="slGru" min="0" max="1" step="0.01" value="0.20" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span style="color: var(--amber);">Rule Engine rule_score (trọng số 0.30)</span>
+              <span class="mono" id="valRule">0.00</span>
+            </div>
+            <input type="range" id="slRule" min="0" max="1" step="0.01" value="0.00" />
+          </div>
+
+          <div class="sim-presets">
+            <button type="button" onclick="setSim(0.08, 0.18, 0.00)">1. Giao dịch bình thường</button>
+            <button type="button" onclick="setSim(0.15, 0.85, 0.00)">2. Đột xuất hợp lệ (GRU cao)</button>
+            <button type="button" onclick="setSim(0.25, 0.88, 0.25)">3. Kiêu lạ mới (UNUSUAL)</button>
+            <button type="button" onclick="setSim(0.92, 0.84, 0.85)">4. Gian lận rõ (HIGH_RISK)</button>
+          </div>
+        </div>
+
+        <div class="sim-result">
+          <div style="font-size: 0.76rem; color: var(--ink-subtle); font-weight: 700;">RISK SCORE TỔNG HỢP</div>
+          <div class="sim-score" id="simScore">0.115</div>
+          <div class="sim-level b-green" id="simLevel">Bình thường (NORMAL)</div>
+          <p id="simExplain" style="font-size: 0.78rem; color: var(--ink-muted); margin: 12px 0 0;"></p>
+          <div class="mono" style="font-size: 0.7rem; color: #94a3b8; margin-top: 10px;">
+            Ngưỡng hiện tại: &lt; 0.2786 NORMAL · &lt; 0.4285 UNUSUAL · &ge; 0.4285 HIGH_RISK
+          </div>
+        </div>
+      </div>
+
+      <h3 style="margin: 22px 0 10px; font-size: 1rem;">7 Luật nghiệp vụ giải thích được (<code>backend/src/detection/rule_engine.py</code>)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Rule ID</th><th>Mức độ</th><th>Điều kiện kích hoạt</th><th>Đóng góp điểm</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="mono">AMOUNT_ABOVE_ACCOUNT_BASELINE</td><td><span class="badge b-red">HIGH</span> / <span class="badge b-amber">MED</span></td><td>Số tiền vượt mạnh median/max lịch sử (chỉ bật khi <code>history &gt;= 3</code>).</td><td class="mono">+0.40 / +0.25</td></tr>
+            <tr><td class="mono">NEW_RECIPIENT</td><td><span class="badge b-amber">MEDIUM</span></td><td>Người nhận chưa từng xuất hiện trong lịch sử tài khoản.</td><td class="mono">+0.20</td></tr>
+            <tr><td class="mono">HIGH_TRANSACTION_FREQUENCY</td><td><span class="badge b-red">HIGH</span> / <span class="badge b-amber">MED</span></td><td><code>txn_count_1h &gt;= 3</code> hoặc <code>txn_count_24h &gt;= 5</code>.</td><td class="mono">+0.30 / +0.20</td></tr>
+            <tr><td class="mono">SHORT_INTERVAL_REPEATED_TRANSFERS</td><td><span class="badge b-red">HIGH</span></td><td><code>TRANSFER/CASH_OUT</code> lặp lại trong <code>&lt;= 1h</code> với <code>txn_count_1h &gt;= 2</code>.</td><td class="mono">+0.30</td></tr>
+            <tr><td class="mono">UNUSUAL_TRANSACTION_TYPE</td><td><span class="badge b-slate">LOW</span></td><td>Loại giao dịch chưa từng thấy ở tài khoản có đủ lịch sử.</td><td class="mono">+0.10</td></tr>
+            <tr><td class="mono">LARGE_OUTBOUND_TRANSFER</td><td><span class="badge b-amber">MEDIUM</span></td><td><code>TRANSFER/CASH_OUT</code> có giá trị <code>&gt;= 100,000</code> (chạy cả cold-start).</td><td class="mono">+0.25</td></tr>
+            <tr><td class="mono">INSUFFICIENT_HISTORY</td><td><span class="badge b-slate">INFO</span></td><td>Tài khoản có <code>&lt; 3</code> giao dịch lịch sử (cờ minh bạch, không cộng điểm).</td><td class="mono">+0.00</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6. STRUCTURE, API & DOCKER -->
+    <section id="structure-docker" class="card">
+      <div class="sec-head">
+        <div>
+          <span class="sec-num">Phần 06 · Cấu trúc &amp; Vận hành</span>
+          <h2>Bản đồ thư mục, REST API &amp; Docker Compose 1-Lệnh</h2>
+          <p class="sec-desc">Tách biệt rõ <code>backend/</code> và <code>frontend/</code> tại thư mục gốc để dễ phát triển, kiểm thử và đóng gói.</p>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="tree-box mono">
+<span class="hl">AI-Powered Fraud Detection System/</span>
+├── <span class="hl">backend/</span>              <span class="cm"># Toàn bộ Backend + AI/ML (Python)</span>
+│   ├── api/              <span class="cm"># FastAPI (main, routes, schemas, services)</span>
+│   ├── database/         <span class="cm"># SQLAlchemy ORM (5 bảng) + repositories</span>
+│   ├── src/              <span class="cm"># Lõi AI (data, behavioral, models, detection)</span>
+│   ├── alembic/          <span class="cm"># DB migrations + alembic.ini</span>
+│   ├── Dockerfile        <span class="cm"># Backend image (requirements-docker.txt)</span>
+│   └── requirements*.txt
+├── <span class="hl">frontend/</span>             <span class="cm"># Mobile-First Web App (React + TS + Vite)</span>
+│   ├── src/components/   <span class="cm"># 4 màn hình + 6 đồ thị Recharts + Sheets</span>
+│   ├── Dockerfile        <span class="cm"># Multi-stage Node 22 → Nginx 1.27</span>
+│   └── nginx.conf        <span class="cm"># Reverse proxy /api &amp; /health</span>
+├── <span class="hl">scripts/</span>              <span class="cm"># train_baseline, seed_demo_db, docker_entrypoint</span>
+├── <span class="hl">notebooks/</span>            <span class="cm"># 01_eda → 04_gru_autoencoder</span>
+├── <span class="hl">tests/</span>                <span class="cm"># 25 tests (unit / integration / e2e)</span>
+├── data/ · artifacts/ · docs/ · reports/
+├── <span class="hl">docker-compose.yml</span>    <span class="cm"># db (:5432) → api (:8000) → frontend (:3000)</span>
+└── pyproject.toml        <span class="cm"># pythonpath = ["backend", "."]</span>
+        </div>
+
+        <div>
+          <div class="table-wrap" style="margin-bottom: 14px;">
+            <table>
+              <thead><tr><th>Method &amp; Endpoint</th><th>Chức năng</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">GET /health</td><td>Trạng thái DB &amp; 2 model (<code>loaded</code>/<code>not_loaded</code>)</td></tr>
+                <tr><td class="mono">POST /api/v1/transactions/evaluate</td><td>Chấm điểm rủi ro &amp; lưu PostgreSQL</td></tr>
+                <tr><td class="mono">GET /api/v1/accounts</td><td>Danh sách tài khoản giả lập</td></tr>
+                <tr><td class="mono">GET /api/v1/accounts/{id}/profile</td><td>Hồ sơ hành vi tài khoản</td></tr>
+                <tr><td class="mono">GET /api/v1/accounts/{id}/transactions</td><td>Lịch sử giao dịch (vẽ đồ thị)</td></tr>
+                <tr><td class="mono">GET /api/v1/accounts/{id}/assessments</td><td>Lịch sử đánh giá &amp; cảnh báo</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="code-snippet mono" style="margin-top: 0;">
+# Khởi chạy trọn bộ 3 container bằng 1 lệnh
+docker compose up --build -d
+# → Mobile App: http://localhost:3000
+# → API Docs:   http://localhost:8000/docs
+
+# Chạy toàn bộ 25 kiểm thử tự động
+.\.venv\Scripts\pytest.exe
+          </div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>Cơ chế Auto-Bootstrap của Docker (<code>scripts/docker_entrypoint.py</code>):</strong> Khi chạy <code>docker compose up</code> lần đầu trên PostgreSQL trống, container <code>api</code> tự chờ DB sẵn sàng → tạo 5 bảng → kiểm tra <code>artifacts/</code> (tự train smoke nếu thiếu) → tự seed 16 tài khoản / 671 giao dịch mẫu (chỉ chạy 1 lần, các lần restart sau giữ nguyên dữ liệu cũ).
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    Tài liệu mô tả luồng hoạt động được sinh đồng bộ từ mã nguồn thực tế của dự án <strong>AI-Powered Financial Fraud Detection System</strong> (v0.3).<br/>
+    Công cụ hỗ trợ ra quyết định — Không tự kết luận pháp lý gian lận, không tự khóa tài khoản hoặc hủy giao dịch.
+  </footer>
+
+  <script>
+    const USER_STEPS = [
+      {
+        title: "Mở Mobile App & Kiểm tra /health",
+        sub: "React + Nginx → FastAPI lifespan",
+        tag: "Khởi động · Frontend ↔ Backend",
+        bullets: [
+          "Khi server FastAPI khởi động, lifespan nạp 1 lần duy nhất các artifact trong artifacts/ml/ (XGBoost), artifacts/dl/ (GRU + StandardScaler) và artifacts/risk_config.json.",
+          "Người dùng mở http://localhost:3000; giao diện gọi GET /health để hiển thị trạng thái kết nối Database và 2 mô hình AI trên thanh tiêu đề.",
+          "Nếu thiếu artifact, API trả status='degraded' và không bao giờ sinh điểm giả."
+        ],
+        files: ["frontend/src/App.tsx", "backend/api/main.py", "backend/api/routes/health.py"],
+        code: `GET /health\n→ { "status": "ok", "database": "connected", "models": { "xgboost": "loaded", "gru_autoencoder": "loaded" } }`
+      },
+      {
+        title: "Chọn tài khoản & Xem 6 đồ thị hành vi",
+        sub: "GET /accounts, /profile, /transactions",
+        tag: "Khám phá dữ liệu · Chart-First UI",
+        bullets: [
+          "Người dùng mở Bottom Sheet chọn 1 tài khoản giả lập (ví dụ C0000008 hoặc tài khoản mới C_COLDSTART_0001).",
+          "Frontend gọi song song /profile, /transactions (tối đa 100 GD) và /assessments để dựng ngay 6 đồ thị Recharts: Dòng tiền theo thời gian (Median & P90 + Log10), Donut loại GD, Khung giờ 0h–23h, Histogram số tiền, Top người nhận và Xu hướng rủi ro."
+        ],
+        files: ["frontend/src/components/HomeScreen.tsx", "frontend/src/components/BehaviorScreen.tsx", "backend/api/routes/accounts.py"],
+        code: `GET /api/v1/accounts/C0000008/profile\n→ history_count, median_amount, p90_amount, max_amount, transaction_type_distribution, top_recipients, insufficient_history`
+      },
+      {
+        title: "Nhập giao dịch mới & Gửi yêu cầu đánh giá",
+        sub: "Tab Kiểm tra → POST /evaluate",
+        tag: "Tương tác người dùng",
+        bullets: [
+          "Tại tab Kiểm tra, người dùng tự nhập hoặc bấm 1 chạm kịch bản mẫu (Bình thường / Nghi ngờ lớn / Rút tiền gấp) để điền nhanh loại giao dịch, số tiền, người nhận, step (giờ) và mã giao dịch.",
+          "Nhấn 'Phân tích rủi ro ngay' để gửi HTTP POST JSON sang FastAPI qua Nginx proxy."
+        ],
+        files: ["frontend/src/components/EvaluateScreen.tsx", "frontend/src/lib/api.ts"],
+        code: `POST /api/v1/transactions/evaluate\n{\n  "transaction_id": "app-tx-9a3f12",\n  "account_id": "C0000008",\n  "recipient_id": "C_LA_99999",\n  "step": 361,\n  "transaction_type": "TRANSFER",\n  "amount": 250000.0\n}`
+      },
+      {
+        title: "Kiểm định Payload & Sẵn sàng hệ thống",
+        sub: "Pydantic v2 (extra=forbid) · Middleware",
+        tag: "Bảo vệ đầu vào · FastAPI",
+        bullets: [
+          "Middleware giới hạn payload <= 64 KB (vượt quá trả 413) và gắn x-request-id + đo latency_ms.",
+          "Pydantic kiểm tra amount >= 0 hữu hạn, step >= 0, transaction_type thuộc 5 loại hợp lệ; cấu hình extra='forbid' chặn cứng việc gửi lậu trường isFraud (422).",
+          "Kiểm tra HybridModelService.is_ready (thiếu model trả 503 MODEL_NOT_READY) và kiểm tra tài khoản tồn tại trong DB (không có trả 404 ACCOUNT_NOT_FOUND)."
+        ],
+        files: ["backend/api/schemas/transaction.py", "backend/api/services/evaluation_service.py"],
+        code: `Lỗi có cấu trúc chuẩn:\n404 ACCOUNT_NOT_FOUND · 422 INVALID_AMOUNT / INVALID_TRANSACTION_TYPE · 503 MODEL_NOT_READY`
+      },
+      {
+        title: "Đọc lịch sử quá khứ & Trích xuất đặc trưng",
+        sub: "AccountRepository → AccountRollingState",
+        tag: "Chống Data Leakage",
+        bullets: [
+          "AccountRepository.get_prior_transactions_df() chỉ truy vấn các giao dịch có step <= target.step, loại trừ chính transaction_id đang xét và KHÔNG select cột is_fraud_label.",
+          "BehavioralFeatureExtractor chạy máy trạng thái AccountRollingState (giống hệt lúc train) để tạo ra: vector 23 đặc trưng tabular, ma trận chuỗi 8×9 (left-padding + mask) và snapshot hồ sơ tài khoản."
+        ],
+        files: ["backend/database/repositories/account_repository.py", "backend/src/behavioral/feature_extractor.py"],
+        code: `ExtractedTransactionFeatures:\n• feature_vector: float32[23]   (cho XGBoost)\n• sequence:       float32[8, 9] (cho GRU Autoencoder)\n• sequence_mask:  float32[8]    (1=bước thật, 0=padding)`
+      },
+      {
+        title: "Chấm điểm 3 nhánh AI & Luật nghiệp vụ",
+        sub: "XGBoost · GRU Autoencoder · Rule Engine",
+        tag: "Hybrid Detection",
+        bullets: [
+          "XGBoost kiểm tra khớp FeatureSchema v1.0.0 rồi trả fraud_score ∈ [0, 1].",
+          "GRU Autoencoder scale 4 kênh liên tục bằng StandardScaler đã lưu, tính masked weighted MSE (0.70 liên tục + 0.30 phân loại) rồi ánh xạ sigmoid về anomaly_score ∈ [0, 1].",
+          "Rule Engine đánh giá 7 luật minh bạch (vượt nền số tiền, người nhận mới, tần suất 1h/24h, chuyển lặp gấp, loại GD lạ, chuyển lớn, cold-start) → rule_score ∈ [0, 1] + danh sách tín hiệu."
+        ],
+        files: ["backend/src/models/inference.py", "backend/src/detection/rule_engine.py"],
+        code: `ModelScores + RuleEvaluationResult:\n• fraud_score   (XGBoost)\n• anomaly_score (GRU Autoencoder)\n• rule_score    (7 Interpretable Rules)`
+      },
+      {
+        title: "Tổng hợp Rủi ro & Sinh Khuyến nghị",
+        sub: "RiskAssessmentEngine + RecommendationEngine",
+        tag: "Human-in-the-Loop",
+        bullets: [
+          "RiskAssessmentEngine gộp 3 điểm theo trọng số chọn từ validation (0.50·XGB + 0.20·GRU + 0.30·Rules) → phân loại NORMAL / UNUSUAL / HIGH_RISK.",
+          "RecommendationEngine tạo danh sách lý do gắn đúng tín hiệu thực sự vượt ngưỡng, gợi ý bước xác minh cho con người và luôn kèm disclaimer limitations (không tự kết luận confirmed fraud, không khóa tài khoản)."
+        ],
+        files: ["backend/src/detection/risk_engine.py", "backend/src/recommendations/recommendation_engine.py"],
+        code: `risk_score = 0.50 * fraud + 0.20 * anomaly + 0.30 * rule\n→ risk_level ∈ { NORMAL, UNUSUAL, HIGH_RISK }`
+      },
+      {
+        title: "Lưu vết PostgreSQL & Hiển thị trên Mobile App",
+        sub: "4 bảng DB → SVG Risk Gauge + Radar + Lịch sử",
+        tag: "Persistence & UI Render",
+        bullets: [
+          "Lưu nguyên tử (atomic commit) vào PostgreSQL: bảng transactions, account_profiles (snapshot), risk_assessments và assessment_reasons. Nếu DB lỗi sẽ rollback và trả 500 DATABASE_ERROR.",
+          "Mobile App dịch kết quả sang tiếng Việt, hiển thị đồng hồ tròn SVG Risk Gauge, Bản đồ Radar 5 trục, các luật kích hoạt, khuyến nghị và tự cập nhật tab Cảnh báo (Lịch sử đánh giá)."
+        ],
+        files: ["backend/database/repositories/assessment_repository.py", "frontend/src/components/RiskGauge.tsx", "frontend/src/components/HistoryScreen.tsx"],
+        code: `Tổng thời gian xử lý thực đo trên CPU:\nMedian = 18.73 ms · p95 = 20.31 ms (đã gồm lưu DB)`
+      }
+    ];
+
+    const listEl = document.getElementById("userStepList");
+    const detailEl = document.getElementById("userStepDetail");
+
+    function renderStep(idx) {
+      const s = USER_STEPS[idx];
+      document.querySelectorAll(".step-btn").forEach((btn, i) => {
+        btn.classList.toggle("active", i === idx);
+      });
+      detailEl.innerHTML = `
+        <span class="detail-tag">Bước ${idx + 1} / ${USER_STEPS.length} · ${s.tag}</span>
+        <h3>${s.title}</h3>
+        <ul>${s.bullets.map(b => `<li>${b}</li>`).join("")}</ul>
+        <div>${s.files.map(f => `<span class="file-pill mono">${f}</span>`).join("")}</div>
+        <pre class="code-snippet mono">${s.code}</pre>
+      `;
+    }
+
+    USER_STEPS.forEach((s, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "step-btn" + (i === 0 ? " active" : "");
+      btn.innerHTML = `
+        <span class="step-idx">${i + 1}</span>
+        <div>
+          <div class="step-title">${s.title}</div>
+          <div class="step-sub">${s.sub}</div>
+        </div>
+      `;
+      btn.addEventListener("click", () => renderStep(i));
+      listEl.appendChild(btn);
+    });
+    renderStep(0);
+
+    // Feature Tabs
+    document.querySelectorAll("#featureTabs .tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-tab");
+        document.querySelectorAll("#featureTabs .tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(target).classList.add("active");
+      });
+    });
+
+    // Interactive Risk Fusion Simulator
+    const slXgb = document.getElementById("slXgb");
+    const slGru = document.getElementById("slGru");
+    const slRule = document.getElementById("slRule");
+
+    function updateSim() {
+      const f = parseFloat(slXgb.value);
+      const a = parseFloat(slGru.value);
+      const r = parseFloat(slRule.value);
+      document.getElementById("valXgb").textContent = f.toFixed(2);
+      document.getElementById("valGru").textContent = a.toFixed(2);
+      document.getElementById("valRule").textContent = r.toFixed(2);
+
+      const risk = 0.50 * f + 0.20 * a + 0.30 * r;
+      const scoreEl = document.getElementById("simScore");
+      const levelEl = document.getElementById("simLevel");
+      const expEl = document.getElementById("simExplain");
+
+      scoreEl.textContent = risk.toFixed(3);
+
+      if (risk >= 0.4285) {
+        scoreEl.style.color = "#e11d48";
+        levelEl.className = "sim-level b-red";
+        levelEl.textContent = "Rủi ro cao (HIGH_RISK)";
+        expEl.textContent = "Tạm dừng để xác minh thủ công người nhận và số tiền qua kênh chính thức.";
+      } else if (risk >= 0.2786) {
+        scoreEl.style.color = "#d97706";
+        levelEl.className = "sim-level b-amber";
+        levelEl.textContent = "Bất thường (UNUSUAL)";
+        expEl.textContent = "Khác lạ so với thói quen lịch sử; nên rà soát lại thông tin trước khi xác nhận.";
+      } else {
+        scoreEl.style.color = "#059669";
+        levelEl.className = "sim-level b-green";
+        levelEl.textContent = "Bình thường (NORMAL)";
+        expEl.textContent = "Phù hợp với hồ sơ hành vi lịch sử; tiếp tục theo dõi bình thường.";
+      }
+    }
+
+    window.setSim = function(f, a, r) {
+      slXgb.value = f;
+      slGru.value = a;
+      slRule.value = r;
+      updateSim();
+    };
+
+    [slXgb, slGru, slRule].forEach(el => el.addEventListener("input", updateSim));
+    updateSim();
+  </script>
+</body>
+</html>

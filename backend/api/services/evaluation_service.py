@@ -105,8 +105,9 @@ class TransactionEvaluationService:
             raise AccountNotFoundError(request.account_id)
 
         try:
-            history_df = acct_repo.get_prior_transactions_df(
+            history_df = acct_repo.get_prior_context_transactions_df(
                 account_id=request.account_id,
+                recipient_id=request.recipient_id,
                 max_step=request.step,
                 exclude_transaction_id=request.transaction_id,
             )
@@ -121,6 +122,7 @@ class TransactionEvaluationService:
             step=request.step,
             transaction_type=request.transaction_type,
             amount=request.amount,
+            old_balance_org=request.old_balance_org,
         )
 
         extracted = self.feature_extractor.extract_for_transaction(target, history_df)

@@ -28,16 +28,17 @@ PROHIBITED_INFERENCE_COLUMNS: Tuple[str, ...] = (
     "newbalanceDest",
 )
 
-# Pre-transaction PaySim balance columns excluded by default from v1.0 behavioral features
-# until upstream real-time availability and absence of synthetic simulator artifacts are verified.
+# External recipient pre-transaction balance remains excluded because the sending bank
+# cannot observe an external recipient's balance prior to transaction settlement.
+# Sender pre-transaction balance (`oldbalanceOrg` -> `old_balance_org`) is promoted to an
+# audited pre-transaction signal in v2.0.0 (documented in reports/leakage_audit.md).
 AUDITED_EXCLUDED_BALANCE_COLUMNS: Tuple[str, ...] = (
-    "oldbalanceOrg",
     "oldbalanceDest",
 )
 
-FEATURE_SCHEMA_VERSION: str = "1.0.0"
+FEATURE_SCHEMA_VERSION: str = "2.0.0"
 DEFAULT_SEQUENCE_LENGTH: int = 8
-MODEL_BUNDLE_VERSION: str = "v1.0.0-baseline"
+MODEL_BUNDLE_VERSION: str = "v2.0.0-enhanced"
 
 
 def _resolve_path(raw_value: str, base_dir: Path) -> Path:

@@ -13,7 +13,7 @@ from src.common.config import (
 )
 
 TABULAR_FEATURE_NAMES: tuple[str, ...] = (
-    # Transaction-level features
+    # Transaction-level features (9)
     "amount_log",
     "hour_of_day",
     "hour_sin",
@@ -23,10 +23,10 @@ TABULAR_FEATURE_NAMES: tuple[str, ...] = (
     "type_DEBIT",
     "type_PAYMENT",
     "type_TRANSFER",
+    # Sender past-only behavioral features (14)
     "time_since_last_txn",
     "has_history",
     "is_new_recipient",
-    # Past-only account behavioral rolling features
     "history_count_log",
     "txn_count_1h",
     "txn_count_24h",
@@ -38,15 +38,35 @@ TABULAR_FEATURE_NAMES: tuple[str, ...] = (
     "recipient_txn_count",
     "amount_deviation",
     "amount_to_max_ratio",
+    # Pre-transaction sender balance & amount structure features (7)
+    "has_balance_info",
+    "old_balance_org_log",
+    "amount_to_balance_ratio",
+    "balance_after_estimate_log",
+    "is_emptying_account",
+    "amount_exceeds_balance",
+    "is_round_amount",
+    # Recipient past-only behavioral features (7)
+    "dest_is_merchant",
+    "dest_history_count_log",
+    "dest_txn_count_1h",
+    "dest_txn_count_24h",
+    "dest_total_amount_24h_log",
+    "dest_unique_senders_24h",
+    "dest_amount_ratio_24h",
 )
 
 SEQUENCE_FEATURE_NAMES: tuple[str, ...] = (
-    # Continuous / binary behavioral step features (indices 0..3)
+    # Continuous / binary behavioral step features (indices 0..7)
     "amount_log",
     "time_gap_log",
     "txn_count_24h_log",
     "is_new_recipient",
-    # One-hot transaction type features (indices 4..8)
+    "old_balance_org_log",
+    "amount_to_balance_ratio",
+    "is_emptying_account",
+    "dest_txn_count_24h_log",
+    # One-hot transaction type features (indices 8..12)
     "type_CASH_IN",
     "type_CASH_OUT",
     "type_DEBIT",
@@ -54,8 +74,8 @@ SEQUENCE_FEATURE_NAMES: tuple[str, ...] = (
     "type_TRANSFER",
 )
 
-CONTINUOUS_SEQUENCE_INDICES: tuple[int, ...] = (0, 1, 2, 3)
-CATEGORICAL_SEQUENCE_INDICES: tuple[int, ...] = (4, 5, 6, 7, 8)
+CONTINUOUS_SEQUENCE_INDICES: tuple[int, ...] = (0, 1, 2, 3, 4, 5, 6, 7)
+CATEGORICAL_SEQUENCE_INDICES: tuple[int, ...] = (8, 9, 10, 11, 12)
 
 
 class FeatureSchemaMismatchError(ValueError):
