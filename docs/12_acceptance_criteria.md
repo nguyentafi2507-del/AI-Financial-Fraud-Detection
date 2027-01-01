@@ -1,6 +1,6 @@
 # 12 — Acceptance Criteria
 
-Dự án chỉ được xem là hoàn thành MVP `v1.0.0` khi đáp ứng đầy đủ các tiêu chí dưới đây (đã đánh dấu đúng trạng thái hiện tại `v0.3`).
+Dự án chỉ được xem là hoàn thành MVP `v1.0.0` khi đáp ứng đầy đủ các tiêu chí dưới đây (đã đánh dấu đúng trạng thái hiện tại `v2.0.0-enhanced` — Full PaySim 6.36M Benchmarked).
 
 ## A. Data pipeline
 
@@ -8,8 +8,8 @@ Dự án chỉ được xem là hoàn thành MVP `v1.0.0` khi đáp ứng đầy
 - [x] Có EDA notebook (`notebooks/01_eda.ipynb`, `02_behavioral_analysis.ipynb` — cần chạy lại trên PaySim thật để chốt số liệu).
 - [x] Có preprocessing pipeline tái sử dụng (`backend/src/data/`).
 - [x] Có temporal split không chồng lấn `step`.
-- [x] Có leakage audit (`reports/leakage_audit.md` + test tự động).
-- [x] Có feature schema version (`v1.0.0` tại `backend/src/behavioral/schema.py`).
+- [x] Có leakage audit (`reports/leakage_audit.md` v2.0 + test tự động).
+- [x] Có feature schema version (`v2.0.0` tại `backend/src/behavioral/schema.py` — 37 tabular + 8×13 sequence).
 
 ## B. Behavioral analysis
 
@@ -23,14 +23,14 @@ Dự án chỉ được xem là hoàn thành MVP `v1.0.0` khi đáp ứng đầy
 
 ## C. AI models
 
-- [x] XGBoost được train và lưu artifact (đã verify trên synthetic smoke; cần train lại trên `paysim.csv` gốc).
-- [x] GRU Autoencoder được train và lưu artifact (đã verify trên synthetic smoke; cần train lại trên `paysim.csv` gốc).
+- [x] XGBoost được train và lưu artifact (đã train & verify trên PaySim full 6.36M `paysim_full_v2`).
+- [x] GRU Autoencoder được train và lưu artifact (đã train & verify trên PaySim full 6.36M `paysim_full_v2`, chuẩn hóa `log10_sigmoid`).
 - [x] Inference chạy độc lập notebook (`backend/src/models/inference.py`).
 - [x] Có preprocessing artifacts (`sequence_scaler.joblib`, `feature_schema.json`).
 - [x] Có threshold configuration (`metadata.json`, `artifacts/risk_config.json`).
 - [x] Có Precision, Recall, F1, PR-AUC (pipeline tính tự động trong `scripts/train_baseline.py`).
-- [ ] Có model comparison chính thức trên **PaySim gốc** (`data/raw/paysim.csv`).
-- [ ] Có error analysis (FP/FN, cold-start, amount cực trị) trên **PaySim gốc**.
+- [x] Có model comparison chính thức trên **PaySim gốc** (`data/raw/paysim.csv` 6.36M dòng — `reports/model_evaluation.md` & `README.md`).
+- [x] Có error analysis (FP/FN, cold-start, amount cực trị) + 4 biểu đồ PNG trên **PaySim gốc** (`reports/error_analysis.md`, `reports/figures/`).
 
 ## D. Risk & recommendation
 
@@ -64,14 +64,14 @@ Dự án chỉ được xem là hoàn thành MVP `v1.0.0` khi đáp ứng đầy
 
 ## G. Quality & delivery
 
-- [x] Unit tests (`19` tests).
+- [x] Unit tests (`22` tests).
 - [x] API integration tests (`5` tests).
-- [x] End-to-end smoke test (`1` test — tổng `25/25 PASSED`).
+- [x] End-to-end smoke test (`1` test — tổng `28/28 PASSED`).
 - [x] Docker Compose 1-lệnh (`db` + `api` + `frontend` trên port `3000`).
-- [x] README setup/run và architecture diagram.
+- [x] README setup/run, architecture diagram và bảng benchmark PaySim gốc 6.36M.
 - [x] GitHub không chứa secrets/dataset bị hạn chế (`.gitignore` chặn `.env`, `.venv`, `data/raw/*`, `Paper/`, `Dataset/`).
 - [x] Limitations được công bố rõ.
-- [ ] Demo screenshots/GIF và số liệu benchmark PaySim gốc trong README.
+- [ ] Demo screenshots/GIF giao diện app trong README (tùy chọn hoàn thiện thêm).
 
 ## Điều kiện không được bỏ qua
 
