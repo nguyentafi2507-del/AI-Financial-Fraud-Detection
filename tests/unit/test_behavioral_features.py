@@ -260,3 +260,140 @@ def test_recipient_rolling_and_balance_features_parity() -> None:
         )
         np.testing.assert_allclose(single.sequence, batch.sequences[idx], atol=1e-6)
         np.testing.assert_array_equal(single.sequence_mask, batch.sequence_masks[idx])
+
+
+def test_batch_vs_online_parity_1000_mixed_rows() -> None:
+    """1,000-row mixed dataset (singletons + multi-txn + shared recipients + old_balance_org)
+    must produce identical tabular & sequence features between extract_batch and extract_for_transaction."""
+    rng = np.random.default_rng(2026)
+    n_rows = 1000
+    tx_types = ["PAYMENT", "TRANSFER", "CASH_OUT", "CASH_IN", "DEBIT"]
+
+    # Mix: ~350 singleton senders, ~40 repeat senders, ~30 recipients (some shared mules)
+    repeat_senders = [f"C_REP_{i:03d}" for i in range(40)]
+    recipients = [f"C_DEST_{i:03d}" for i in range(20)] + [f"M_MERCH_{i:02d}" for i in range(10)]
+
+    records = []
+    cur_step = 1
+    singleton_counter = 0
+    for idx in range(n_rows):
+        if rng.random() < 0.35:
+            sender = f"C_SINGLE_{singleton_counter:04d}"
+            singleton_counter += 1
+        else:
+            sender = repeat_senders[int(rng.integers(0, len(repeat_senders)))]
+        recipient = recipients[int(rng.integers(0, len(recipients)))]
+        if rng.random() < 0.45:
+            cur_step += int(rng.integers(1, 5))
+        tx_type = tx_types[int(rng.integers(0, len(tx_types)))]
+        amt = round(float(rng.exponential(scale=80_000.0) + 10.0), 2)
+        bal = round(amt * float(rng.uniform(0.5, 4.0)), 2) if rng.random() < 0.8 else float("nan")
+        records.append(
+            {
+                "transaction_id": f"par-{idx:04d}",
+                "account_id": sender,
+                "recipient_id": recipient,
+                "step": cur_step,
+                "transaction_type": tx_type,
+                "amount": amt,
+                "old_balance_org": bal,
+                "event_order": idx,
+            }
+        )
+
+    df = pd.DataFrame(records)
+    extractor = BehavioralFeatureExtractor()
+    batch = extractor.extract_batch(df)
+
+    # Check 120 stratified checkpoints across the 1,000 rows (beginning, middle, end, singletons & repeats)
+    check_indices = sorted(set(list(range(0, 30)) + list(range(30, n_rows, 11)) + [n_rows - 1]))
+    for idx in check_indices:
+        row = df.iloc[idx]
+        raw_bal = row["old_balance_org"]
+        bal_opt = None if pd.isna(raw_bal) else float(raw_bal)
+        target = TransactionRecord(
+            transaction_id=str(row["transaction_id"]),
+            account_id=str(row["account_id"]),
+            recipient_id=str(row["recipient_id"]),
+            step=int(row["step"]),
+            transaction_type=str(row["transaction_type"]),
+            amount=float(row["amount"]),
+            old_balance_org=bal_opt,
+        )
+        prior_df = df.iloc[:idx]
+        online = extractor.extract_for_transaction(target, prior_df)
+
+        np.testing.assert_allclose(
+            online.feature_vector,
+            batch.tabular_df.iloc[idx].to_numpy(dtype=np.float32),
+            atol=1e-5,
+            err_msg=f"Tabular mismatch at row {idx}",
+        )
+        np.testing.assert_allclose(
+            online.sequence,
+            batch.sequences[idx],
+            atol=1e-5,
+            err_msg=f"Sequence mismatch at row {idx}",
+        )
+        np.testing.assert_array_equal(online.sequence_mask, batch.sequence_masks[idx])
+
+
+def test_db_persisted_old_balance_org_parity(tmp_path) -> None:
+    """History queried from DB (including persisted old_balance_org) matches offline batch features."""
+    from database.connection import DatabaseManager
+    from database.repositories.account_repository import AccountRepository
+
+    db = DatabaseManager(f"sqlite:///{(tmp_path / 'parity.db').as_posix()}")
+    db.init_db()
+
+    rows = [
+        ("db-t1", "A1", "C_MULE", 10, "TRANSFER", 40_000.0, 200_000.0),
+        ("db-t2", "A2", "C_MULE", 11, "TRANSFER", 60_000.0, 60_000.0),
+        ("db-t3", "A1", "C_MULE", 12, "TRANSFER", 120_000.0, 120_000.0),
+    ]
+    with db.session_factory() as session:
+        repo = AccountRepository(session)
+        repo.upsert_account("A1")
+        repo.upsert_account("A2")
+        for tx_id, acct, rec, step, ttype, amt, bal in rows[:2]:
+            repo.add_transaction(tx_id, acct, rec, step, ttype, amt, old_balance_org=bal)
+        session.commit()
+
+        prior_from_db = repo.get_prior_context_transactions_df(
+            account_id="A1",
+            recipient_id="C_MULE",
+            max_step=12,
+            exclude_transaction_id="db-t3",
+        )
+
+    assert "old_balance_org" in prior_from_db.columns
+    assert prior_from_db["old_balance_org"].notna().all()
+
+    df_all = pd.DataFrame(
+        [
+            {
+                "transaction_id": tx_id,
+                "account_id": acct,
+                "recipient_id": rec,
+                "step": step,
+                "transaction_type": ttype,
+                "amount": amt,
+                "old_balance_org": bal,
+                "event_order": idx,
+            }
+            for idx, (tx_id, acct, rec, step, ttype, amt, bal) in enumerate(rows)
+        ]
+    )
+    extractor = BehavioralFeatureExtractor()
+    batch = extractor.extract_batch(df_all)
+
+    target = TransactionRecord("db-t3", "A1", "C_MULE", 12, "TRANSFER", 120_000.0, old_balance_org=120_000.0)
+    online = extractor.extract_for_transaction(target, prior_from_db)
+
+    np.testing.assert_allclose(
+        online.feature_vector,
+        batch.tabular_df.iloc[2].to_numpy(dtype=np.float32),
+        atol=1e-5,
+    )
+    np.testing.assert_allclose(online.sequence, batch.sequences[2], atol=1e-5)
+    db.dispose()

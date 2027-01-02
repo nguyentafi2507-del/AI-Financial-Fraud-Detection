@@ -19,15 +19,28 @@ import {
 import type { AssessmentHistoryItem, RiskLevel } from '../types/api'
 import { BottomSheet } from './BottomSheet'
 import { RiskGauge } from './RiskGauge'
+import { ShapBars } from './ShapBars'
 import { RiskTrendChart } from './charts/RiskTrendChart'
 
 interface HistoryScreenProps {
+  accountId: string
+  customerDisplayName: string
   assessments: AssessmentHistoryItem[]
   loading: boolean
+  onOpenCustomerPicker: () => void
+  onOpenAlert: (alertId: string) => void
   onGoEvaluate: () => void
 }
 
-export function HistoryScreen({ assessments, loading, onGoEvaluate }: HistoryScreenProps) {
+export function HistoryScreen({
+  accountId,
+  customerDisplayName,
+  assessments,
+  loading,
+  onOpenCustomerPicker,
+  onOpenAlert,
+  onGoEvaluate,
+}: HistoryScreenProps) {
   const [filter, setFilter] = useState<'ALL' | RiskLevel>('ALL')
   const [selected, setSelected] = useState<AssessmentHistoryItem | null>(null)
   const [showRawJson, setShowRawJson] = useState(false)
@@ -54,16 +67,32 @@ export function HistoryScreen({ assessments, loading, onGoEvaluate }: HistoryScr
   const filters: Array<{ key: 'ALL' | RiskLevel; label: string }> = [
     { key: 'ALL', label: `Tất cả (${counts.ALL})` },
     { key: 'HIGH_RISK', label: `Rủi ro cao (${counts.HIGH_RISK})` },
-    { key: 'UNUSUAL', label: `Bất thường (${counts.UNUSUAL})` },
-    { key: 'NORMAL', label: `Bình thường (${counts.NORMAL})` },
+    { key: 'UNUSUAL', label: `Cần chú ý (${counts.UNUSUAL})` },
+    { key: 'NORMAL', label: `An toàn (${counts.NORMAL})` },
   ]
 
   return (
     <div className="space-y-4 animate-fade-in">
-      {/* Đồ thị xu hướng điểm rủi ro & tỷ trọng mức cảnh báo */}
-      <RiskTrendChart assessments={assessments} height={195} />
+      <section className="rounded-3xl bg-white border border-slate-200/80 p-3.5 shadow-2xs flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold text-slate-400">Lịch sử chấm điểm của khách hàng</p>
+          <p className="text-xs font-extrabold text-slate-900 truncate">
+            {customerDisplayName}{' '}
+            <span className="font-mono font-normal text-slate-500">({accountId})</span>
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenCustomerPicker}
+          className="shrink-0 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-800 hover:bg-teal-100 transition"
+        >
+          Đổi KH mẫu
+        </button>
+      </section>
 
-      {/* Bộ lọc mức độ rủi ro */}
+      {assessments.length > 0 && <RiskTrendChart assessments={assessments} height={195} />}
+
+      {/* Bộ lọc mức độ an toàn */}
       <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
         {filters.map((f) => (
           <button
@@ -72,7 +101,7 @@ export function HistoryScreen({ assessments, loading, onGoEvaluate }: HistoryScr
             onClick={() => setFilter(f.key)}
             className={`shrink-0 px-3.5 py-2 rounded-full text-xs font-bold border transition ${
               filter === f.key
-                ? 'bg-slate-900 text-white border-slate-900'
+                ? 'bg-teal-600 text-white border-teal-600'
                 : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
             }`}
           >
@@ -83,18 +112,18 @@ export function HistoryScreen({ assessments, loading, onGoEvaluate }: HistoryScr
 
       {filtered.length === 0 ? (
         <div className="rounded-3xl bg-white border border-slate-200/70 p-8 text-center shadow-2xs">
-          <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto">
             <ShieldCheck className="w-6 h-6" />
           </div>
           <p className="text-sm font-bold text-slate-800 mt-3">
             {assessments.length === 0
-              ? 'Chưa có lần đánh giá nào'
-              : 'Không có cảnh báo nào khớp bộ lọc'}
+              ? 'Chưa có lượt kiểm tra nào'
+              : 'Không có cảnh báo nào ở mục này'}
           </p>
           <p className="text-xs text-slate-500 mt-1">
             {assessments.length === 0
-              ? 'Mọi lần chấm điểm giao dịch sẽ được tự động lưu vào cơ sở dữ liệu tại đây.'
-              : 'Hãy chọn bộ lọc khác để xem lại các đánh giá trước.'}
+              ? 'Mọi lần kiểm tra độ an toàn giao dịch sẽ được lưu lại đầy đủ tại đây để bạn theo dõi.'
+              : 'Chọn mục khác ở phía trên để xem lại các lượt kiểm tra trước.'}
           </p>
           {assessments.length === 0 && (
             <button
@@ -102,7 +131,7 @@ export function HistoryScreen({ assessments, loading, onGoEvaluate }: HistoryScr
               onClick={onGoEvaluate}
               className="mt-4 rounded-2xl bg-teal-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-teal-700 active:scale-95 transition"
             >
-              Đánh giá giao dịch đầu tiên
+              Kiểm tra giao dịch đầu tiên
             </button>
           )}
         </div>
@@ -135,11 +164,11 @@ export function HistoryScreen({ assessments, loading, onGoEvaluate }: HistoryScr
                       <Icon className="w-3 h-3" />
                       {ui.label}
                     </span>
-                    <p className="text-sm font-bold font-mono text-slate-900 mt-2 truncate">
-                      {item.transaction_id}
+                    <p className="text-sm font-bold text-slate-900 mt-2 truncate">
+                      Giao dịch {item.transaction_id}
                     </p>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      {formatDateTimeVi(item.created_at)} · {item.signals.length} tín hiệu luật
+                      {formatDateTimeVi(item.created_at)} · {item.signals.length} dấu hiệu ghi nhận
                     </p>
                   </div>
 
@@ -156,21 +185,21 @@ export function HistoryScreen({ assessments, loading, onGoEvaluate }: HistoryScr
 
                 <div className="mt-3 pt-2.5 border-t border-slate-100 grid grid-cols-3 gap-2 text-[11px]">
                   <div className="rounded-xl bg-slate-50 px-2.5 py-1.5">
-                    <span className="text-slate-400">XGB</span>
+                    <span className="text-slate-500">Mẫu rủi ro</span>
                     <p className="font-bold text-slate-800 tabular-nums">
-                      {item.fraud_score.toFixed(2)}
+                      {formatPercent(item.fraud_score)}
                     </p>
                   </div>
                   <div className="rounded-xl bg-slate-50 px-2.5 py-1.5">
-                    <span className="text-slate-400">GRU</span>
+                    <span className="text-slate-500">Khác thói quen</span>
                     <p className="font-bold text-slate-800 tabular-nums">
-                      {item.anomaly_score.toFixed(2)}
+                      {formatPercent(item.anomaly_score)}
                     </p>
                   </div>
                   <div className="rounded-xl bg-slate-50 px-2.5 py-1.5">
-                    <span className="text-slate-400">Luật</span>
+                    <span className="text-slate-500">Cảnh báo</span>
                     <p className="font-bold text-slate-800 tabular-nums">
-                      {item.rule_score.toFixed(2)}
+                      {formatPercent(item.rule_score)}
                     </p>
                   </div>
                 </div>
@@ -180,15 +209,11 @@ export function HistoryScreen({ assessments, loading, onGoEvaluate }: HistoryScr
         </div>
       )}
 
-      {/* Bottom Sheet chi tiết 1 lần đánh giá */}
+      {/* Bottom Sheet chi tiết 1 lượt kiểm tra */}
       <BottomSheet
         open={Boolean(selected)}
         title={selected ? `Chi tiết · ${selected.transaction_id}` : ''}
-        subtitle={
-          selected
-            ? `${formatDateTimeVi(selected.created_at)} · Phiên bản ${selected.model_version}`
-            : undefined
-        }
+        subtitle={selected ? formatDateTimeVi(selected.created_at) : undefined}
         onClose={() => setSelected(null)}
       >
         {selected && (
@@ -201,12 +226,44 @@ export function HistoryScreen({ assessments, loading, onGoEvaluate }: HistoryScr
               ruleScore={selected.rule_score}
             />
 
+            {selected.alert_id && (
+              <button
+                type="button"
+                onClick={() => {
+                  const aid = selected.alert_id!
+                  setSelected(null)
+                  onOpenAlert(aid)
+                }}
+                className="w-full rounded-2xl bg-rose-600 py-2.5 px-4 text-xs font-bold text-white hover:bg-rose-700 transition"
+              >
+                Mở hồ sơ trong Hàng đợi cảnh báo →
+              </button>
+            )}
+
+            <ShapBars contributions={selected.feature_contributions ?? []} />
+
+            {selected.recommendations.length > 0 && (
+              <div>
+                <h4 className="text-xs font-bold text-slate-700 mb-2">Lời khuyên dành cho bạn</h4>
+                <div className="space-y-1.5">
+                  {selected.recommendations.map((rec, i) => (
+                    <p
+                      key={i}
+                      className="rounded-xl bg-teal-50/70 border border-teal-100 px-3 py-2 text-xs text-slate-800"
+                    >
+                      {translateApiTextVi(rec)}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div>
               <h4 className="text-xs font-bold text-slate-700 mb-2">
-                Tín hiệu luật kích hoạt ({selected.signals.length})
+                Dấu hiệu đã ghi nhận ({selected.signals.length})
               </h4>
               {selected.signals.length === 0 ? (
-                <p className="text-xs text-slate-500">Không có luật nào kích hoạt.</p>
+                <p className="text-xs text-slate-500">Không có dấu hiệu bất thường nào.</p>
               ) : (
                 <div className="space-y-2">
                   {selected.signals.map((sig, i) => {
@@ -233,22 +290,6 @@ export function HistoryScreen({ assessments, loading, onGoEvaluate }: HistoryScr
               )}
             </div>
 
-            {selected.recommendations.length > 0 && (
-              <div>
-                <h4 className="text-xs font-bold text-slate-700 mb-2">Khuyến nghị xử lý</h4>
-                <div className="space-y-1.5">
-                  {selected.recommendations.map((rec, i) => (
-                    <p
-                      key={i}
-                      className="rounded-xl bg-teal-50/70 border border-teal-100 px-3 py-2 text-xs text-slate-800"
-                    >
-                      {translateApiTextVi(rec)}
-                    </p>
-                  ))}
-                </div>
-              </div>
-            )}
-
             {selected.limitations.length > 0 && (
               <div className="rounded-2xl bg-slate-50 p-3 space-y-1">
                 <p className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
@@ -266,10 +307,10 @@ export function HistoryScreen({ assessments, loading, onGoEvaluate }: HistoryScr
             <button
               type="button"
               onClick={() => setShowRawJson((v) => !v)}
-              className="w-full flex items-center justify-center gap-1.5 rounded-2xl border border-slate-200 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
+              className="w-full flex items-center justify-center gap-1.5 rounded-2xl border border-slate-200 py-2.5 text-xs font-semibold text-slate-500 hover:bg-slate-50 transition"
             >
               <Code2 className="w-4 h-4" />
-              {showRawJson ? 'Ẩn dữ liệu JSON gốc' : 'Xem dữ liệu JSON gốc từ API'}
+              {showRawJson ? 'Ẩn thông số kỹ thuật' : 'Xem thông số kỹ thuật (JSON)'}
             </button>
 
             {showRawJson && (

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from pathlib import Path
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -49,8 +49,38 @@ class DatabaseManager:
         )
 
     def init_db(self) -> None:
-        """Create tables if they do not yet exist (complemented by Alembic migrations)."""
+        """Create tables if they do not yet exist and safely evolve legacy local schemas."""
         Base.metadata.create_all(bind=self.engine)
+        self._ensure_incremental_columns()
+
+    def _ensure_incremental_columns(self) -> None:
+        """Safely add v2.1 columns/indexes on pre-existing local SQLite/PostgreSQL databases."""
+        try:
+            insp = inspect(self.engine)
+            with self.engine.begin() as conn:
+                if insp.has_table("transactions"):
+                    tx_cols = {c["name"] for c in insp.get_columns("transactions")}
+                    if "old_balance_org" not in tx_cols:
+                        conn.execute(text("ALTER TABLE transactions ADD COLUMN old_balance_org NUMERIC(18, 2)"))
+                    tx_idx = {idx["name"] for idx in insp.get_indexes("transactions")}
+                    if "ix_transactions_recipient_step" not in tx_idx:
+                        conn.execute(
+                            text(
+                                "CREATE INDEX IF NOT EXISTS ix_transactions_recipient_step "
+                                "ON transactions (recipient_id, step)"
+                            )
+                        )
+                if insp.has_table("risk_assessments"):
+                    ra_cols = {c["name"] for c in insp.get_columns("risk_assessments")}
+                    if "shap_contributions_json" not in ra_cols:
+                        col_type = "JSONB" if self.engine.dialect.name == "postgresql" else "JSON"
+                        conn.execute(
+                            text(
+                                f"ALTER TABLE risk_assessments ADD COLUMN shap_contributions_json {col_type}"
+                            )
+                        )
+        except Exception as exc:
+            logger.warning("Incremental schema check skipped", extra={"error": str(exc)})
 
     def ping(self) -> bool:
         """Check live database connectivity without exposing credentials."""

@@ -60,6 +60,7 @@ class AccountRepository:
         transaction_type: str,
         amount: float,
         is_fraud_label: bool | None = None,
+        old_balance_org: float | None = None,
     ) -> Transaction:
         existing = self.get_transaction(transaction_id)
         if existing is not None:
@@ -72,6 +73,11 @@ class AccountRepository:
             step=int(step),
             transaction_type=str(transaction_type).upper(),
             amount=Decimal(f"{float(amount):.2f}"),
+            old_balance_org=(
+                Decimal(f"{float(old_balance_org):.2f}")
+                if old_balance_org is not None
+                else None
+            ),
             is_fraud_label=is_fraud_label,
         )
         self.session.add(txn)
@@ -91,6 +97,7 @@ class AccountRepository:
             Transaction.step,
             Transaction.transaction_type,
             Transaction.amount,
+            Transaction.old_balance_org,
             Transaction.created_at,
         ).where(Transaction.account_id == str(account_id))
 
@@ -111,6 +118,7 @@ class AccountRepository:
                     "step",
                     "transaction_type",
                     "amount",
+                    "old_balance_org",
                     "event_order",
                 ]
             )
@@ -123,6 +131,7 @@ class AccountRepository:
                 "step": int(r.step),
                 "transaction_type": str(r.transaction_type),
                 "amount": float(r.amount),
+                "old_balance_org": float(r.old_balance_org) if r.old_balance_org is not None else float("nan"),
                 "event_order": idx,
             }
             for idx, r in enumerate(rows)
@@ -144,6 +153,7 @@ class AccountRepository:
             Transaction.step,
             Transaction.transaction_type,
             Transaction.amount,
+            Transaction.old_balance_org,
             Transaction.created_at,
         ).where(
             or_(
@@ -169,6 +179,7 @@ class AccountRepository:
                     "step",
                     "transaction_type",
                     "amount",
+                    "old_balance_org",
                     "event_order",
                 ]
             )
@@ -181,11 +192,26 @@ class AccountRepository:
                 "step": int(r.step),
                 "transaction_type": str(r.transaction_type),
                 "amount": float(r.amount),
+                "old_balance_org": float(r.old_balance_org) if r.old_balance_org is not None else float("nan"),
                 "event_order": idx,
             }
             for idx, r in enumerate(rows)
         ]
         return pd.DataFrame(records)
+
+    def get_recipient_recent_transactions(
+        self,
+        recipient_id: str,
+        limit: int = 15,
+    ) -> list[Transaction]:
+        """Fetch recent inbound transactions for a recipient (used in analyst 2-sided view)."""
+        stmt = (
+            select(Transaction)
+            .where(Transaction.recipient_id == str(recipient_id))
+            .order_by(Transaction.step.desc(), Transaction.created_at.desc())
+            .limit(limit)
+        )
+        return list(self.session.scalars(stmt).all())
 
     def get_transactions_paginated(
         self,

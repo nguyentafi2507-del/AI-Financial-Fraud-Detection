@@ -52,6 +52,8 @@ def seed_database(
         session.flush()
 
         for row in subset.itertuples(index=False):
+            raw_bal = getattr(row, "old_balance_org", None)
+            bal_val = float(raw_bal) if raw_bal is not None and pd.notna(raw_bal) else None
             repo.add_transaction(
                 transaction_id=str(row.transaction_id),
                 account_id=str(row.account_id),
@@ -59,6 +61,7 @@ def seed_database(
                 step=int(row.step),
                 transaction_type=str(row.transaction_type),
                 amount=float(row.amount),
+                old_balance_org=bal_val,
                 is_fraud_label=bool(row.is_fraud) if hasattr(row, "is_fraud") else None,
             )
             seeded_txns += 1

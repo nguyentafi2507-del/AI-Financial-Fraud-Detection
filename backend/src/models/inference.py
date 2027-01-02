@@ -12,6 +12,7 @@ import pandas as pd
 from src.behavioral.feature_extractor import ExtractedTransactionFeatures
 from src.common.logging_config import get_logger
 from src.models.base import ModelArtifactError
+from src.models.explainer import FeatureContribution, explain_xgboost_single
 from src.models.gru_autoencoder import GRUAnomalyPredictor
 from src.models.xgboost_model import XGBoostFraudPredictor
 
@@ -133,3 +134,13 @@ class HybridModelService:
             anomaly_threshold=float(self.gru_predictor.raw_error_threshold),
             model_version=self.get_model_version(),
         )
+
+    def explain_single(
+        self,
+        extracted: ExtractedTransactionFeatures,
+        top_k: int = 5,
+    ) -> list[FeatureContribution]:
+        """Compute exact native TreeSHAP top-K feature contributions for XGBoost."""
+        if not self.xgb_predictor.is_loaded:
+            return []
+        return explain_xgboost_single(self.xgb_predictor, extracted, top_k=top_k)

@@ -32,11 +32,11 @@ export function SignalRadarChart({
   const amountPressure = Math.min(100, Math.round((Math.log10(Math.max(amountToMedianRatio, 0.1) + 1) / 2.2) * 100))
 
   const data = [
-    { axis: 'XGBoost', score: Math.round(fraudScore * 100) },
-    { axis: 'GRU Chuỗi', score: Math.round(anomalyScore * 100) },
-    { axis: 'Luật HV', score: Math.round(ruleScore * 100) },
-    { axis: 'Độ lệch tiền', score: amountPressure },
-    { axis: 'Risk tổng', score: Math.round(riskScore * 100) },
+    { axis: 'Dấu hiệu rủi ro', score: Math.round(fraudScore * 100) },
+    { axis: 'Khác thói quen', score: Math.round(anomalyScore * 100) },
+    { axis: 'Cảnh báo nhanh', score: Math.round(ruleScore * 100) },
+    { axis: 'Độ lớn số tiền', score: amountPressure },
+    { axis: 'Mức tổng hợp', score: Math.round(riskScore * 100) },
   ]
 
   return (
@@ -44,10 +44,10 @@ export function SignalRadarChart({
       <div className="mb-1">
         <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
           <RadarIcon className="w-4 h-4 text-teal-600" />
-          Bản đồ tín hiệu rủi ro (Radar 5 trục)
+          Tổng quan 5 yếu tố an toàn
         </h3>
-        <p className="text-[11px] text-slate-400 mt-0.5">
-          Trực quan hóa đóng góp của từng mô hình và độ lệch số tiền
+        <p className="text-[11px] text-slate-500 mt-0.5">
+          Càng gần tâm càng an toàn, càng mở rộng ra ngoài càng cần kiểm tra kỹ
         </p>
       </div>
 

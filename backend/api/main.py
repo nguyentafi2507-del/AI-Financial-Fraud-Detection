@@ -12,7 +12,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from api.routes import accounts_router, health_router, transactions_router
+from api.routes import (
+    accounts_router,
+    alerts_router,
+    auth_router,
+    health_router,
+    transactions_router,
+)
 from api.services.evaluation_service import AppError, TransactionEvaluationService
 from database.connection import DatabaseManager
 from src.behavioral.feature_extractor import BehavioralFeatureExtractor
@@ -179,6 +185,8 @@ def create_app(
         )
 
     app.include_router(health_router)
+    app.include_router(auth_router)
+    app.include_router(alerts_router)
     app.include_router(transactions_router)
     app.include_router(accounts_router)
     return app

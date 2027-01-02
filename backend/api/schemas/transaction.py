@@ -85,10 +85,20 @@ class SignalItem(BaseModel):
     baseline_value: float | str | None = None
 
 
+class FeatureContributionItem(BaseModel):
+    feature: str
+    label_vi: str
+    feature_value: float
+    shap_value: float
+    direction: str  # "increase_risk" | "decrease_risk"
+    summary_vi: str
+
+
 class TransactionEvaluateResponse(BaseModel):
     assessment_id: str
     transaction_id: str
     account_id: str
+    alert_id: str | None = None
     fraud_score: float
     anomaly_score: float
     rule_score: float
@@ -96,6 +106,7 @@ class TransactionEvaluateResponse(BaseModel):
     risk_level: str
     insufficient_history: bool
     signals: list[SignalItem]
+    feature_contributions: list[FeatureContributionItem] = Field(default_factory=list)
     reasons: list[str]
     recommendations: list[str]
     limitations: list[str]
@@ -127,6 +138,7 @@ class AssessmentHistoryItem(BaseModel):
     assessment_id: str
     transaction_id: str
     account_id: str
+    alert_id: str | None = None
     fraud_score: float
     anomaly_score: float
     rule_score: float
@@ -135,6 +147,7 @@ class AssessmentHistoryItem(BaseModel):
     insufficient_history: bool
     model_version: str
     signals: list[SignalItem]
+    feature_contributions: list[FeatureContributionItem] = Field(default_factory=list)
     recommendations: list[str]
     limitations: list[str]
     created_at: datetime
@@ -155,6 +168,7 @@ class TransactionHistoryItem(BaseModel):
     step: int
     transaction_type: str
     amount: float
+    old_balance_org: float | None = None
     created_at: datetime
 
 

@@ -102,16 +102,55 @@ export const SEVERITY_UI: Record<string, { label: string; className: string }> =
   LOW: { label: 'Thấp', className: 'bg-slate-100 text-slate-600' },
 }
 
+export const ALERT_STATUS_UI: Record<string, { label: string; badgeClass: string }> = {
+  OPEN: {
+    label: 'Cần xử lý',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+  },
+  IN_REVIEW: {
+    label: 'Đang xem xét',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+  },
+  CLOSED: {
+    label: 'Đã đóng',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  },
+}
+
+export const DECISION_UI: Record<
+  string,
+  { label: string; shortLabel: string; badgeClass: string; buttonActiveClass: string }
+> = {
+  SUSPICIOUS: {
+    label: 'Đáng ngờ (Cần xác minh)',
+    shortLabel: 'Đáng ngờ',
+    badgeClass: 'bg-rose-100 text-rose-800 border-rose-200',
+    buttonActiveClass: 'bg-rose-600 text-white border-rose-600 shadow-xs',
+  },
+  FALSE_ALARM: {
+    label: 'Báo nhầm (Giao dịch bình thường)',
+    shortLabel: 'Báo nhầm',
+    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    buttonActiveClass: 'bg-emerald-600 text-white border-emerald-600 shadow-xs',
+  },
+  NEEDS_REVIEW: {
+    label: 'Cần xem thêm / Chờ đối soát',
+    shortLabel: 'Cần xem thêm',
+    badgeClass: 'bg-amber-100 text-amber-900 border-amber-200',
+    buttonActiveClass: 'bg-amber-500 text-white border-amber-500 shadow-xs',
+  },
+}
+
 export const RULE_LABELS_VI: Record<string, string> = {
-  AMOUNT_ABOVE_ACCOUNT_BASELINE: 'Số tiền vượt ngưỡng lịch sử',
-  NEW_RECIPIENT: 'Người nhận mới lạ',
-  HIGH_TRANSACTION_FREQUENCY: 'Tần suất giao dịch cao',
-  SHORT_INTERVAL_REPEATED_TRANSFERS: 'Chuyển/rút tiền liên tiếp gấp',
-  UNUSUAL_TRANSACTION_TYPE: 'Loại giao dịch khác thói quen',
-  LARGE_OUTBOUND_TRANSFER: 'Giao dịch chuyển/rút giá trị lớn',
-  ACCOUNT_BALANCE_DEPLETION: 'Rút cạn gần toàn bộ số dư',
-  RECIPIENT_HIGH_INBOUND_VELOCITY: 'Người nhận thu tiền dồn dập (24h)',
-  INSUFFICIENT_HISTORY: 'Thiếu lịch sử (Cold-start)',
+  AMOUNT_ABOVE_ACCOUNT_BASELINE: 'Số tiền cao hơn hẳn thường ngày',
+  NEW_RECIPIENT: 'Chuyển cho người nhận mới',
+  HIGH_TRANSACTION_FREQUENCY: 'Giao dịch nhiều lần liên tiếp',
+  SHORT_INTERVAL_REPEATED_TRANSFERS: 'Chuyển hoặc rút tiền gấp liên tục',
+  UNUSUAL_TRANSACTION_TYPE: 'Loại giao dịch ít khi sử dụng',
+  LARGE_OUTBOUND_TRANSFER: 'Giao dịch giá trị rất lớn',
+  ACCOUNT_BALANCE_DEPLETION: 'Chuyển gần như toàn bộ số dư',
+  RECIPIENT_HIGH_INBOUND_VELOCITY: 'Tài khoản nhận có nhiều giao dịch bất thường',
+  INSUFFICIENT_HISTORY: 'Tài khoản mới mở',
 }
 
 const EXACT_VI: Record<string, string> = {
@@ -144,9 +183,9 @@ const EXACT_VI: Record<string, string> = {
   'This is an automated risk assessment for decision support, not confirmation of fraud.':
     'Đây là đánh giá rủi ro tự động nhằm hỗ trợ ra quyết định, không phải kết luận xác nhận gian lận.',
   'Model scores are derived from historical synthetic patterns and may contain false positives or false negatives.':
-    'Điểm mô hình suy luận từ mẫu dữ liệu lịch sử giả lập và có thể có cảnh báo nhầm hoặc bỏ sót.',
+    'Kết quả dựa trên dữ liệu mô phỏng lịch sử nên vẫn có thể có cảnh báo nhầm hoặc bỏ sót — bạn luôn là người quyết định cuối cùng.',
   'Behavioral baseline evaluation is limited because this account has insufficient prior transaction history.':
-    'Đánh giá hành vi bị giới hạn do tài khoản chưa có đủ lịch sử giao dịch trước đó.',
+    'Tài khoản còn mới nên hệ thống cần thêm vài giao dịch để hiểu rõ hơn thói quen chi tiêu của bạn.',
 }
 
 export function translateApiTextVi(text: string): string {
@@ -163,28 +202,42 @@ export function translateApiTextVi(text: string): string {
     /^Supervised fraud score \(([\d.]+)\) exceeded the operating threshold \(([\d.]+)\),/,
   )
   if (m) {
-    return `Điểm gian lận XGBoost (${m[1]}) vượt ngưỡng vận hành (${m[2]}), có đặc điểm tương đồng mẫu đáng ngờ đã gán nhãn.`
+    return `Giao dịch có nhiều dấu hiệu trùng khớp với các trường hợp rủi ro cao (mức độ ${Math.round(Number(m[1]) * 100)}%).`
   }
 
   m = text.match(
     /^Sequence anomaly score \(([\d.]+)\) exceeded the operating threshold \(([\d.]+)\),/,
   )
   if (m) {
-    return `Điểm bất thường chuỗi GRU (${m[1]}) vượt ngưỡng vận hành (${m[2]}), chuỗi giao dịch gần đây lệch khỏi thói quen thường ngày.`
+    return `Nhịp điệu giao dịch gần đây khác biệt rõ rệt so với thói quen thường ngày của bạn (mức độ ${Math.round(Number(m[1]) * 100)}%).`
   }
 
   m = text.match(
     /^Transaction amount \(([\d,.]+)\) is substantially higher than the account historical median \(([\d,.]+)\) and max \(([\d,.]+)\)\.$/,
   )
   if (m) {
-    return `Số tiền (${m[1]}) cao vượt trội so với trung vị lịch sử (${m[2]}) và mức cao nhất trước đây (${m[3]}).`
+    return `Số tiền (${m[1]}) cao hơn rất nhiều so với mức thường chi (${m[2]}) và giao dịch lớn nhất trước đây (${m[3]}).`
   }
 
   m = text.match(
     /^Transaction amount \(([\d,.]+)\) is elevated compared with the account historical median \(([\d,.]+)\)\.$/,
   )
   if (m) {
-    return `Số tiền (${m[1]}) tăng cao hơn đáng kể so với trung vị lịch sử (${m[2]}) của tài khoản.`
+    return `Số tiền (${m[1]}) cao hơn đáng kể so với mức chi tiêu thường gặp (${m[2]}) của bạn.`
+  }
+
+  m = text.match(
+    /^(\w+) amount \(([\d,.]+)\) attempts to drain nearly the entire pre-transaction account balance \(([\d,.]+)\)\.$/,
+  )
+  if (m) {
+    return `Số tiền (${m[2]}) gần bằng toàn bộ số dư hiện có (${m[3]}) — hãy kiểm tra kỹ trước khi xác nhận.`
+  }
+
+  m = text.match(
+    /^Non-merchant recipient received (\d+) prior transactions from (\d+) distinct sender\(s\) in the last 24 hours\.$/,
+  )
+  if (m) {
+    return `Tài khoản người nhận vừa nhận tới ${m[1]} giao dịch từ ${m[2]} người gửi khác nhau trong 24 giờ gần đây.`
   }
 
   m = text.match(/^Account executed (\d+) prior transactions within the last (1|24) hours?\.$/)
@@ -252,5 +305,5 @@ export function formatDateTimeVi(isoString: string): string {
 export function formatStepLabel(step: number): string {
   const day = Math.floor(step / 24) + 1
   const hour = step % 24
-  return `Ngày ${day} · ${String(hour).padStart(2, '0')}:00 (step ${step})`
+  return `Ngày ${day} · ${String(hour).padStart(2, '0')}:00`
 }

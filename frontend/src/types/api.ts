@@ -1,6 +1,8 @@
 export type TransactionType = 'PAYMENT' | 'TRANSFER' | 'CASH_OUT' | 'CASH_IN' | 'DEBIT'
 export type RiskLevel = 'NORMAL' | 'UNUSUAL' | 'HIGH_RISK'
 export type SeverityLevel = 'LOW' | 'MEDIUM' | 'HIGH'
+export type AlertStatus = 'OPEN' | 'IN_REVIEW' | 'CLOSED'
+export type AnalystDecisionType = 'SUSPICIOUS' | 'FALSE_ALARM' | 'NEEDS_REVIEW'
 
 export interface HealthResponse {
   status: string
@@ -22,6 +24,31 @@ export interface AccountListResponse {
   limit: number
   offset: number
   items: AccountSummaryItem[]
+}
+
+export interface AuthSession {
+  token: string
+  user_id: string
+  username: string
+  display_name: string
+  role: 'analyst' | 'admin' | string
+  account_id: string
+  is_demo: boolean
+  history_count: number
+}
+
+export interface DemoAccountCard {
+  account_id: string
+  display_name: string
+  subtitle: string
+  badge: string
+  history_count: number
+  is_cold_start: boolean
+}
+
+export interface DemoAccountsResponse {
+  total: number
+  items: DemoAccountCard[]
 }
 
 export interface TopRecipient {
@@ -57,6 +84,15 @@ export interface SignalItem {
   baseline_value?: number | string | null
 }
 
+export interface FeatureContributionItem {
+  feature: string
+  label_vi: string
+  feature_value: number
+  shap_value: number
+  direction: 'increase_risk' | 'decrease_risk' | string
+  summary_vi: string
+}
+
 export interface TransactionEvaluateRequest {
   transaction_id: string
   account_id: string
@@ -71,6 +107,7 @@ export interface TransactionEvaluateResponse {
   assessment_id: string
   transaction_id: string
   account_id: string
+  alert_id?: string | null
   fraud_score: number
   anomaly_score: number
   rule_score: number
@@ -78,6 +115,7 @@ export interface TransactionEvaluateResponse {
   risk_level: RiskLevel
   insufficient_history: boolean
   signals: SignalItem[]
+  feature_contributions: FeatureContributionItem[]
   reasons: string[]
   recommendations: string[]
   limitations: string[]
@@ -89,6 +127,7 @@ export interface AssessmentHistoryItem {
   assessment_id: string
   transaction_id: string
   account_id: string
+  alert_id?: string | null
   fraud_score: number
   anomaly_score: number
   rule_score: number
@@ -97,6 +136,7 @@ export interface AssessmentHistoryItem {
   insufficient_history: boolean
   model_version: string
   signals: SignalItem[]
+  feature_contributions?: FeatureContributionItem[]
   recommendations: string[]
   limitations: string[]
   created_at: string
@@ -117,6 +157,7 @@ export interface TransactionHistoryItem {
   step: number
   transaction_type: TransactionType
   amount: number
+  old_balance_org?: number | null
   created_at: string
 }
 
@@ -126,4 +167,86 @@ export interface TransactionHistoryResponse {
   limit: number
   offset: number
   items: TransactionHistoryItem[]
+}
+
+export interface AlertSummaryStats {
+  total_all: number
+  open_count: number
+  in_review_count: number
+  closed_count: number
+  high_risk_count: number
+  unusual_count: number
+}
+
+export interface AlertListItem {
+  alert_id: string
+  assessment_id: string
+  transaction_id: string
+  account_id: string
+  recipient_id: string
+  transaction_type: TransactionType | string
+  amount: number
+  step: number
+  risk_score: number
+  risk_level: RiskLevel
+  status: AlertStatus | string
+  version: number
+  decision_count: number
+  latest_decision?: AnalystDecisionType | string | null
+  latest_reviewed_by?: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface AlertListResponse {
+  total: number
+  limit: number
+  offset: number
+  summary: AlertSummaryStats
+  items: AlertListItem[]
+}
+
+export interface AlertDecisionItem {
+  decision_id: string
+  decision: AnalystDecisionType | string
+  note?: string | null
+  reviewed_by: string
+  reviewed_at: string
+}
+
+export interface AlertDetailResponse {
+  alert_id: string
+  assessment_id: string
+  transaction_id: string
+  account_id: string
+  recipient_id: string
+  transaction_type: TransactionType | string
+  amount: number
+  old_balance_org?: number | null
+  step: number
+  fraud_score: number
+  anomaly_score: number
+  rule_score: number
+  risk_score: number
+  risk_level: RiskLevel
+  status: AlertStatus | string
+  version: number
+  insufficient_history: boolean
+  model_version: string
+  signals: SignalItem[]
+  feature_contributions: FeatureContributionItem[]
+  recommendations: string[]
+  limitations: string[]
+  sender_recent_transactions: TransactionHistoryItem[]
+  recipient_recent_transactions: TransactionHistoryItem[]
+  decisions: AlertDecisionItem[]
+  created_at: string
+  updated_at: string
+}
+
+export interface CreateAlertDecisionRequest {
+  decision: AnalystDecisionType
+  note?: string
+  expected_version?: number
+  reviewed_by?: string
 }

@@ -32,6 +32,8 @@ from sklearn.metrics import (
     roc_curve,
 )
 
+from src.models.evaluation import compute_business_metrics
+
 
 DETECTOR_LABELS: dict[str, str] = {
     "xgboost_only": "XGBoost (Supervised)",
@@ -71,6 +73,7 @@ class ErrorAnalysisSummary:
     by_history_bucket: list[dict[str, Any]]
     top_false_positives: list[dict[str, Any]]
     top_false_negatives: list[dict[str, Any]]
+    business_metrics: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -229,6 +232,12 @@ def compute_error_analysis_summary(
         .head(top_k)[cols]
         .to_dict(orient="records")
     )
+    biz_metrics = compute_business_metrics(
+        y_true=analysis_df["is_fraud"].to_numpy(dtype=int),
+        scores=analysis_df["hybrid_score"].to_numpy(dtype=np.float64),
+        amounts=analysis_df["amount"].to_numpy(dtype=np.float64),
+        threshold=float(threshold),
+    )
 
     return ErrorAnalysisSummary(
         detector_name=detector_name,
@@ -251,6 +260,7 @@ def compute_error_analysis_summary(
         ),
         top_false_positives=top_fp,
         top_false_negatives=top_fn,
+        business_metrics=biz_metrics,
     )
 
 
@@ -632,6 +642,17 @@ def format_error_analysis_markdown(
         f"`FN = {summary.fn_count}` | `TN = {summary.tn_count:,}`",
         f"- **Tỷ lệ Cold-Start (`history_count == 0`):** Toàn tập test = `{summary.cold_start_rate_overall * 100:.2f}%` | "
         f"Trong nhóm FP = `{summary.cold_start_rate_fp * 100:.2f}%` | Trong nhóm FN = `{summary.cold_start_rate_fn * 100:.2f}%`",
+        *(
+            [
+                f"- **Chỉ số nghiệp vụ ngân hàng (Business Metrics):** "
+                f"Tỷ lệ bảo vệ giá trị gian lận (`Fraud Amount Recall`) = "
+                f"`{summary.business_metrics['fraud_amount_recall'] * 100:.2f}%` "
+                f"(`{summary.business_metrics['caught_fraud_amount']:,.0f}` / `{summary.business_metrics['total_fraud_amount']:,.0f}`), "
+                f"Precision@Top-K = `{summary.business_metrics['precision_at_k']}`"
+            ]
+            if summary.business_metrics
+            else []
+        ),
         "",
         "| Detector | Threshold | Precision | Recall | F1-score | PR-AUC | ROC-AUC | TP | FP | FN | Alert Rate |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",

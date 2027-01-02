@@ -1,14 +1,13 @@
-# 08 — API Specification (Implemented v1.0)
+# 08 — API Specification (Implemented v2.1)
 
-API contract đã triển khai tại `backend/api/` (Swagger UI: `http://localhost:8000/docs`).
+API contract đầy đủ đã triển khai tại `backend/api/` (Swagger UI: `http://localhost:8000/docs`).
 
-Base URL local: `http://localhost:8000` (hoặc truy cập qua Nginx proxy của frontend tại `http://localhost:3000/api/...` và `http://localhost:3000/health`).
+Base URL local: `http://localhost:8000` (hoặc qua Nginx proxy tại `http://localhost:3000/api/...` và `http://localhost:3000/health`).
 
 ## 1. Health check
 
 `GET /health`
 
-Response:
 ```json
 {
   "status": "ok",
@@ -20,135 +19,111 @@ Response:
 }
 ```
 
-Health check không nên trả secrets hoặc đường dẫn nội bộ.
+## 2. Internal Bank Analyst Authentication
 
-## 2. Evaluate transaction
+- `POST /api/v1/auth/register` — Tạo tài khoản chuyên viên/trưởng nhóm (`display_name`, `username`, `password`, `role`: `"analyst" | "admin"`). Trả `409 USERNAME_EXISTS` nếu trùng tên đăng nhập.
+- `POST /api/v1/auth/login` — Đăng nhập qua:
+  - `username` + `password` (kiểm tra PBKDF2-SHA256 trong bảng `users`), hoặc
+  - `demo_role`: `"analyst"` | `"admin"` (vào nhanh 1 chạm vai trò mẫu), hoặc
+  - `demo_account_id`: chọn nhanh 1 tài khoản khách hàng mẫu để mở ngay hồ sơ.
+  - Trả về token có chữ ký HMAC-SHA256 kèm thời hạn (`fs1.<payload>.<sig>`).
+- `GET /api/v1/auth/me` — Xác thực header `Authorization: Bearer <token>` (`401 UNAUTHORIZED` nếu thiếu/sai/hết hạn).
+- `GET /api/v1/auth/demo-accounts` — Danh sách tài khoản khách hàng mẫu có sẵn trong DB.
+
+## 3. Evaluate transaction (Idempotent + TreeSHAP + Auto-Alert)
 
 `POST /api/v1/transactions/evaluate`
 
-Request example:
+Request:
 ```json
 {
   "transaction_id": "demo-tx-001",
-  "account_id": "demo-account-001",
-  "recipient_id": "demo-recipient-009",
+  "account_id": "C123456789",
+  "recipient_id": "C987654321",
   "step": 500,
   "transaction_type": "TRANSFER",
-  "amount": 250000.0
+  "amount": 550000.0,
+  "old_balance_org": 550000.0
 }
 ```
 
-Response example:
+**Idempotency:**
+- Gửi lại cùng `transaction_id` với **cùng nội dung** → trả về ngay kết quả `assessment_id` / `alert_id` đã lưu (không tạo bản ghi trùng).
+- Gửi lại cùng `transaction_id` với **nội dung khác** → trả lỗi `409 DUPLICATE_TRANSACTION_CONFLICT`.
+
+Response bổ sung `alert_id` (tự tạo khi `risk_level` là `UNUSUAL` hoặc `HIGH_RISK`) và `feature_contributions` (top-5 đóng góp **Exact TreeSHAP** giải thích bằng tiếng Việt):
 ```json
 {
   "assessment_id": "8e1c2f70-4c9c-4e13-8a72-123456789abc",
   "transaction_id": "demo-tx-001",
-  "account_id": "demo-account-001",
-  "fraud_score": 0.82,
-  "anomaly_score": 0.76,
-  "rule_score": 0.5,
-  "risk_score": 0.74,
+  "account_id": "C123456789",
+  "alert_id": "3c7c0d2e-9b14-4d89-a2f4-7c901b2c88e1",
+  "fraud_score": 0.99,
+  "anomaly_score": 0.88,
+  "rule_score": 0.70,
+  "risk_score": 0.94,
   "risk_level": "HIGH_RISK",
   "insufficient_history": false,
-  "signals": [
+  "signals": [...],
+  "feature_contributions": [
     {
-      "rule_id": "NEW_RECIPIENT",
-      "severity": "MEDIUM",
-      "description": "Recipient has not appeared in the available account history.",
-      "observed_value": "demo-recipient-009",
-      "baseline_value": "4 prior recipients"
+      "feature": "is_emptying_account",
+      "label_vi": "Giao dịch rút gần như toàn bộ số dư",
+      "feature_value": 1.0,
+      "shap_value": 3.42,
+      "direction": "increase_risk",
+      "summary_vi": "Giao dịch rút gần như toàn bộ số dư đẩy mức rủi ro tăng lên (+3.42)."
     }
   ],
-  "reasons": [
-    "[NEW_RECIPIENT] Recipient has not appeared in the available account history."
-  ],
-  "recommendations": [
-    "Verify the recipient identity and amount through an independent, trusted channel.",
-    "If you did not initiate this transaction, contact your financial provider using its official contact channel."
-  ],
-  "limitations": [
-    "This is an automated risk assessment for decision support, not confirmation of fraud."
-  ],
-  "model_version": "v1.0.0-baseline",
-  "evaluated_at": "2026-12-30T03:00:00Z"
+  "reasons": [...],
+  "recommendations": [...],
+  "limitations": [...],
+  "model_version": "v2.0.0-enhanced",
+  "evaluated_at": "2027-01-02T09:00:00Z"
 }
 ```
 
-Các giá trị trong response là ví dụ minh họa, không phải kết quả thật.
+## 4. Alert Triage Queue & Analyst Decisions
 
-## 2b. List synthetic accounts
+### 4.1 List Alerts
+`GET /api/v1/alerts?status=OPEN&risk_level=HIGH_RISK&sort_by=risk_score&sort_order=desc&limit=30&offset=0`
+- Trả về `summary` (bộ đếm KPI toàn cục: `total_all`, `open_count`, `in_review_count`, `closed_count`, `high_risk_count`, `unusual_count`) và danh sách `items`.
 
-`GET /api/v1/accounts`
+### 4.2 Alert Detail (Case Dossier)
+`GET /api/v1/alerts/{alert_id}`
+- Trả về đầy đủ hồ sơ cảnh báo: thông tin giao dịch (kèm `old_balance_org`), 3 điểm thành phần, `feature_contributions` (TreeSHAP), `signals`, `recommendations`, `limitations`, **lịch sử 2 phía** (`sender_recent_transactions` và `recipient_recent_transactions`), `version` hiện tại và toàn bộ danh sách `decisions` theo thứ tự mới nhất.
 
-Query parameters: `limit` (mặc định 50), `offset` (mặc định 0). Trả danh sách tài khoản giả lập có sẵn trong DB để phục vụ bộ chọn tài khoản trên Mobile Frontend.
+### 4.3 Submit Analyst Decision (Append-Only + Optimistic Lock)
+`POST /api/v1/alerts/{alert_id}/decisions`
+- Header tùy chọn `Authorization: Bearer <token>` (tự động ghi danh tính chuyên viên vào `reviewed_by`).
+- Request body (`extra="forbid"`):
+```json
+{
+  "decision": "SUSPICIOUS",
+  "note": "Đã gọi điện xác minh khách hàng, khách hàng báo không thực hiện lệnh này.",
+  "expected_version": 1
+}
+```
+- Giá trị hợp lệ cho `decision`: `SUSPICIOUS` | `FALSE_ALARM` | `NEEDS_REVIEW` (từ chối `CONFIRMED_FRAUD` bằng mã `422`).
+- Quy tắc chuyển trạng thái: `NEEDS_REVIEW` → `IN_REVIEW`; `SUSPICIOUS` / `FALSE_ALARM` → `CLOSED`.
+- **Optimistic Locking:** Nếu `expected_version` không khớp với `alert.version` hiện tại (có chuyên viên khác vừa cập nhật trước đó) → trả lỗi **`409 VERSION_CONFLICT`**.
 
-## 3. Account profile
+## 5. Accounts & History Endpoints
 
-`GET /api/v1/accounts/{account_id}/profile`
+- `GET /api/v1/accounts?limit=50&offset=0` — Danh sách tài khoản khách hàng.
+- `GET /api/v1/accounts/{account_id}/profile` — Hồ sơ hành vi tổng hợp.
+- `GET /api/v1/accounts/{account_id}/assessments?limit=20&offset=0` — Lịch sử chấm điểm rủi ro (kèm `alert_id` và `feature_contributions`).
+- `GET /api/v1/accounts/{account_id}/transactions?limit=50&offset=0` — Lịch sử giao dịch (kèm `old_balance_org`).
 
-Trả về:
-- history count.
-- average/median amount.
-- transaction type distribution.
-- recent activity summary.
-- recipient summary.
-- profile as-of time.
-- insufficient history flag.
+## 6. Structured Error Format
 
-Không trả dữ liệu cá nhân thật.
-
-## 4. Assessment history
-
-`GET /api/v1/accounts/{account_id}/assessments`
-
-Query parameters:
-- `limit`
-- `offset`
-
-Trả về các lần đánh giá gần đây của account.
-
-## 5. Transaction history (optional)
-
-`GET /api/v1/accounts/{account_id}/transactions`
-
-Chỉ cần nếu dashboard cần hiển thị giao dịch lịch sử. Giới hạn số lượng và phân trang.
-
-## 6. Error format
-
-Ví dụ:
 ```json
 {
   "detail": {
-    "code": "ACCOUNT_NOT_FOUND",
-    "message": "The requested account does not exist."
+    "code": "VERSION_CONFLICT",
+    "message": "Cảnh báo đã được chuyên viên khác cập nhật..."
   }
 }
 ```
 
-Các lỗi dự kiến:
-- `ACCOUNT_NOT_FOUND`
-- `INVALID_TRANSACTION_TYPE`
-- `INVALID_AMOUNT`
-- `INSUFFICIENT_HISTORY`
-- `MODEL_NOT_READY`
-- `DATABASE_ERROR`
-
-`INSUFFICIENT_HISTORY` có thể là warning trong response thay vì HTTP error, tùy quyết định triển khai.
-
-## 7. Validation
-
-- `amount` phải là số hữu hạn và không âm.
-- `step` phải là integer hợp lệ.
-- `transaction_type` thuộc tập giá trị cho phép.
-- IDs không được rỗng.
-- Chặn payload quá lớn.
-- Không cho client gửi trực tiếp fraud label để làm input inference.
-
-## 8. API implementation notes
-
-- Dùng Pydantic schemas.
-- Tách route khỏi service.
-- Không load model lại mỗi request.
-- Dùng dependency injection cho DB session.
-- Log request ID, latency và status; tránh log dữ liệu nhạy cảm.
-- Viết tests cho valid request, invalid request, missing account và model unavailable.
+Các mã lỗi chuẩn: `ACCOUNT_NOT_FOUND` (404), `ALERT_NOT_FOUND` (404), `UNAUTHORIZED` (401), `INVALID_CREDENTIALS` (401), `USERNAME_EXISTS` (409), `DUPLICATE_TRANSACTION_CONFLICT` (409), `VERSION_CONFLICT` (409), `PAYLOAD_TOO_LARGE` (413), `INVALID_TRANSACTION_TYPE` (422), `INVALID_AMOUNT` (422), `VALIDATION_ERROR` (422), `MODEL_NOT_READY` (503), `DATABASE_ERROR` (500).

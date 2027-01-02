@@ -32,17 +32,17 @@ export function RiskGauge({
 
   const signals = [
     {
-      label: 'XGBoost (Gian lận)',
+      label: 'Mức độ giống giao dịch rủi ro',
       value: fraudScore,
       barClass: 'bg-sky-500',
     },
     {
-      label: 'GRU Autoencoder (Bất thường)',
+      label: 'Khác biệt so với thói quen của bạn',
       value: anomalyScore,
       barClass: 'bg-violet-500',
     },
     {
-      label: 'Rule Engine (Luật hành vi)',
+      label: 'Dấu hiệu cảnh báo nhanh',
       value: ruleScore,
       barClass: 'bg-amber-500',
     },
@@ -79,7 +79,7 @@ export function RiskGauge({
               {formatPercent(riskScore)}
             </span>
             <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-              Điểm rủi ro
+              Mức rủi ro
             </span>
           </div>
         </div>
@@ -91,23 +91,18 @@ export function RiskGauge({
             <LevelIcon className="w-3.5 h-3.5" />
             {ui.label}
           </span>
-          <p className="text-xs text-slate-600 mt-2 leading-relaxed">{ui.subtitle}</p>
-          <p className="text-[11px] font-mono text-slate-400 mt-1.5">
-            risk_score = {riskScore.toFixed(3)} · {riskLevel}
-          </p>
+          <p className="text-xs text-slate-700 mt-2 leading-relaxed">{ui.subtitle}</p>
         </div>
       </div>
 
-      <div className="mt-5 space-y-2.5 pt-4 border-t border-slate-900/5">
+      <div className="mt-4 space-y-2.5 pt-3.5 border-t border-slate-900/5">
         {signals.map((sig) => {
           const pct = Math.round(Math.min(Math.max(sig.value, 0), 1) * 100)
           return (
             <div key={sig.label}>
               <div className="flex items-center justify-between text-xs mb-1">
                 <span className="font-medium text-slate-700">{sig.label}</span>
-                <span className="font-bold tabular-nums text-slate-900">
-                  {sig.value.toFixed(3)} ({pct}%)
-                </span>
+                <span className="font-bold tabular-nums text-slate-900">{pct}%</span>
               </div>
               <div className="h-2 rounded-full bg-white/80 overflow-hidden">
                 <div

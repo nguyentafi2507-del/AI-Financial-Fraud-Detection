@@ -140,3 +140,40 @@ def compare_detectors(
         row = {"detector": name, **metrics.to_dict()}
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def compute_business_metrics(
+    y_true: np.ndarray,
+    scores: np.ndarray,
+    amounts: np.ndarray,
+    threshold: float,
+    top_k_values: tuple[int, ...] = (50, 100, 500),
+) -> dict[str, Any]:
+    """Compute operational banking metrics: Fraud Amount Recall and Precision@Top-K."""
+    y = np.asarray(y_true, dtype=int).ravel()
+    s = np.asarray(scores, dtype=np.float64).ravel()
+    amt = np.asarray(amounts, dtype=np.float64).ravel()
+    preds = (s >= float(threshold)).astype(int)
+
+    fraud_mask = y == 1
+    caught_mask = fraud_mask & (preds == 1)
+    total_fraud_amount = float(np.sum(amt[fraud_mask])) if np.any(fraud_mask) else 0.0
+    caught_fraud_amount = float(np.sum(amt[caught_mask])) if np.any(caught_mask) else 0.0
+    amount_recall = (
+        float(caught_fraud_amount / total_fraud_amount) if total_fraud_amount > 0.0 else 0.0
+    )
+
+    order = np.argsort(s)[::-1]
+    y_sorted = y[order]
+    precision_at_k: dict[str, float] = {}
+    for k in top_k_values:
+        eff_k = min(int(k), len(y_sorted))
+        if eff_k > 0:
+            precision_at_k[f"top_{k}"] = round(float(np.mean(y_sorted[:eff_k] == 1)), 4)
+
+    return {
+        "total_fraud_amount": round(total_fraud_amount, 2),
+        "caught_fraud_amount": round(caught_fraud_amount, 2),
+        "fraud_amount_recall": round(amount_recall, 4),
+        "precision_at_k": precision_at_k,
+    }
